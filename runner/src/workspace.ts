@@ -1,5 +1,5 @@
 // The generated Playwright project on disk: runner/generated-tests/<slug>/
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Project, Script } from "@qagent/shared";
@@ -13,6 +13,8 @@ export const projectDir = (p: Pick<Project, "slug">) => path.join(RUNNER_DIR, "g
 export function writeWorkspace(project: Pick<Project, "slug">, scripts: Pick<Script, "file_path" | "code">[]): string {
   const dir = projectDir(project);
   mkdirSync(dir, { recursive: true });
+  // Tests of removed scenarios must not run any more.
+  for (const old of ["tests", "pages", "data"]) rmSync(path.join(dir, old), { recursive: true, force: true });
   for (const f of readdirSync(TEMPLATES)) copyFileSync(path.join(TEMPLATES, f), path.join(dir, f === "gitignore" ? ".gitignore" : f));
   for (const s of scripts) {
     const target = path.resolve(dir, s.file_path);

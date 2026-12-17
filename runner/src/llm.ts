@@ -10,6 +10,9 @@ import { LlmError, type Effort, type Tool, type ToolResult, type Usage } from ".
 
 const MAX_TOKENS = 16000;
 
+const tokens = (u: Usage) =>
+  `${(u.input_tokens + u.cache_creation_input_tokens).toLocaleString("en")} tokens in, ${u.cache_read_input_tokens.toLocaleString("en")} from cache, ${u.output_tokens.toLocaleString("en")} out`;
+
 export interface LlmOptions {
   emit?: Emit;
   agent?: string;
@@ -27,7 +30,7 @@ export async function llmJson<S extends z.ZodType>(schema: S, system: string, us
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const res = await client.json({ system, user: prompt, schema: jsonSchema, effort: opts.effort, maxTokens: opts.maxTokens ?? MAX_TOKENS });
-    await opts.emit?.(agent, "info", `${client.label} call ${attempt} (${res.usage.output_tokens} output tokens)`, {
+    await opts.emit?.(agent, "info", `${client.label} answered (${tokens(res.usage)})`, {
       usage: { model: client.model, ...res.usage },
     });
 
@@ -83,7 +86,7 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   const usage: Usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   // One usage event for the whole loop keeps the live log readable.
   const finish = async (stoppedBy: ToolLoopResult["stoppedBy"]): Promise<ToolLoopResult> => {
-    await opts.emit?.(agent, "info", `${client.label}: ${llmCalls} calls, ${usage.output_tokens} output tokens`, { usage: { model: client.model, ...usage } });
+    await opts.emit?.(agent, "info", `${client.label}: ${llmCalls} calls (${tokens(usage)})`, { usage: { model: client.model, ...usage } });
     return { steps, stoppedBy, finalText };
   };
 

@@ -99,8 +99,12 @@ export const useTickets = (id: string) =>
 export function useUpdateScenarios(projectId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ ids, patch }: { ids: string[]; patch: Partial<Scenario> }) => rows(await sb().from("scenarios").update(patch).in("id", ids).select("id")),
-    onSuccess: () => qc.invalidateQueries({ queryKey: dataKey(projectId, "scenarios") }),
+    mutationFn: async ({ ids, patch }: { ids: string[]; patch: Partial<Scenario> }) => {
+      rows(await sb().from("scenarios").update(patch).in("id", ids).select("id"));
+      // Tests of a changed scenario are out of date: they are written again.
+      if (patch.steps || patch.expected) rows(await sb().from("scripts").delete().in("scenario_id", ids).select("id"));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["data", projectId] }),
   });
 }
 

@@ -2,7 +2,7 @@
 import { rootEnvPath } from "./env";
 
 const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
-const OPTIONAL = ["ANTHROPIC_API_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH", "TARGET_FIXTURES_PATH", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
+const OPTIONAL = ["ANTHROPIC_API_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH", "TEST_SECOND_USER", "TEST_SECOND_PASSWORD", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
 
 // Print variable NAMES only, never values.
 const isSet = (k: string) => Boolean(process.env[k]?.trim());
@@ -16,7 +16,7 @@ if (missing.length) {
 
 // Keys must never show up in events, even inside an error message.
 const { registerSecret } = await import("./mask");
-for (const k of ["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "JIRA_API_TOKEN"]) registerSecret(process.env[k]?.trim());
+for (const k of ["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "JIRA_API_TOKEN", "TEST_SECOND_PASSWORD"]) registerSecret(process.env[k]?.trim());
 
 const { failStaleJobs, pollLoop } = await import("./jobs");
 const { handleJob } = await import("./orchestrator");

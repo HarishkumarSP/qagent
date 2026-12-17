@@ -17,6 +17,8 @@ PowerShell:
 $env:BASE_URL='http://localhost:4000'; $env:LOGIN_URL='http://localhost:4000/login'; $env:TEST_USER='you@example.test'; $env:TEST_PASSWORD='...'; npx playwright test
 ```
 
+Optional: `TEST_SECOND_USER` and `TEST_SECOND_PASSWORD`, an account with fewer rights. Without them the access tests are skipped.
+
 - `pages/`: page objects (locators and actions)
 - `tests/ui/`, `tests/api/`: one file per scenario
 - `data/`: test data

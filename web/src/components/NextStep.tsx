@@ -39,7 +39,7 @@ export function NextStep({ project, jobs = [], onOpen }: { project: Project; job
   else if (scripts.data?.length) [text, go] = ["The tests are ready to run.", ["scripts", "Open Scripts"]];
   else if (drafts) [text, go] = [`Review ${drafts} scenario${drafts > 1 ? "s" : ""}: approve, edit or reject.`, ["scenarios", "Open Scenarios"]];
   else if (scenarios.data?.length) [text, go] = ["Generate tests from the approved scenarios.", ["scenarios", "Open Scenarios"]];
-  else if (map.data) [text, go] = ["Check the screens, journeys and requirements that the agent found.", ["map", "Open App map"]];
+  else if (map.data) [text, go] = ["The app map is saved. Write the scenarios from it: the app is not explored again.", ["scenarios", "Open Scenarios"]];
   else if (project.status === "ready") text = "Click Start exploration below. The agent then uses the app and draws the app map.";
   else text = "Click Check connection below.";
 

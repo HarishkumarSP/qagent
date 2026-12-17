@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Kpis, Pipeline } from "@/components/Pipeline";
 import { JobBar } from "@/components/JobBar";
 import { friendlyError, NextStep } from "@/components/NextStep";
-import { isActiveJob, useProjectRefresh } from "@/lib/data";
+import { isActiveJob, useAppMap, useProjectRefresh } from "@/lib/data";
 import { AppMapTab } from "./tabs/AppMapTab";
 import { ScenariosTab } from "./tabs/ScenariosTab";
 import { ScriptsTab } from "./tabs/ScriptsTab";
@@ -85,10 +85,12 @@ const JOB_NAME: Record<Job["type"], string> = {
 
 function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Project; jobs?: Job[]; jobsError: Error | null; checking: boolean; onOpen: (tab: string) => void }) {
   const enqueue = useEnqueueJob(project.id);
+  const { data: map } = useAppMap(project.id);
   const exploring = jobs?.some((j) => j.type === "explore" && isActiveJob(j)) ?? false;
   const last = jobs?.[0];
 
   async function run(type: "preflight" | "explore") {
+    if (type === "explore" && map && !window.confirm("The app map is saved already. Exploring again uses AI credits and replaces the map and the scenario drafts. Continue?")) return;
     try {
       await enqueue.mutateAsync(type);
       toast.success(type === "preflight" ? "Connection check queued" : "Exploration queued");
@@ -131,7 +133,7 @@ function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Pro
             title={project.status !== "ready" ? "Run Check connection first" : undefined}
           >
             {exploring ? <Loader2 className="size-4 animate-spin" /> : <Compass className="size-4" />}
-            {exploring ? "Exploring…" : "Start exploration"}
+            {exploring ? "Exploring…" : map ? "Explore again" : "Start exploration"}
           </Button>
         </div>
       </div>

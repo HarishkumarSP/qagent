@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Panel, Table } from "@/components/Panel";
 import { Pill } from "@/components/Pills";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/States";
-import { isActiveJob, useQueueJob, useRequirements, useScenarios, useUpdateScenarios } from "@/lib/data";
+import { isActiveJob, useAppMap, useQueueJob, useRequirements, useScenarios, useScripts, useUpdateScenarios } from "@/lib/data";
 import { cn } from "@/lib/utils";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -17,25 +17,37 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "Something wen
 export function ScenariosTab({ projectId, jobs }: { projectId: string; jobs?: Job[] }) {
   const { data: scenarios, isLoading, error, refetch } = useScenarios(projectId);
   const { data: requirements = [] } = useRequirements(projectId);
+  const { data: scripts = [] } = useScripts(projectId);
+  const { data: map } = useAppMap(projectId);
   const update = useUpdateScenarios(projectId);
   const queue = useQueueJob(projectId);
 
   if (isLoading) return <LoadingRows rows={4} />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
-  if (!scenarios?.length) return <EmptyState icon={ClipboardList} title="No scenarios yet" hint="They are written from the requirements and the app map after an exploration." />;
+  const planning = jobs?.some((j) => j.type === "plan" && isActiveJob(j)) ?? false;
+  const start = (type: "generate" | "plan", payload?: Record<string, unknown>) =>
+    queue.mutateAsync({ type, payload }).then(
+      () => void toast.success(type === "generate" ? "Test generation queued" : "Scenario writing queued"),
+      (e) => void toast.error(message(e)),
+    );
+  if (!scenarios?.length)
+    return (
+      <EmptyState
+        icon={ClipboardList}
+        title={planning ? "Writing scenarios…" : "No scenarios yet"}
+        hint={map ? "They are written from the saved app map and your requirements. The app is not explored again." : "Explore the app first. Scenarios are then written from the app map and your requirements."}
+        action={map && <Button disabled={planning || queue.isPending} onClick={() => start("plan")}><Sparkles className="size-4" /> {planning ? "Writing…" : "Write scenarios"}</Button>}
+      />
+    );
 
   const by = (s: Scenario["status"]) => scenarios.filter((x) => x.status === s);
   const approved = by("approved");
   const drafts = by("draft");
+  const withoutTests = approved.filter((s) => !scripts.some((f) => f.scenario_id === s.id));
   const journeys = [...new Set(scenarios.map((s) => s.journey))];
   const generating = jobs?.some((j) => j.type === "generate" && isActiveJob(j)) ?? false;
 
   const save = (ids: string[], patch: Partial<Scenario>) => update.mutateAsync({ ids, patch }).catch((e) => void toast.error(message(e)));
-  const start = (type: "generate" | "plan", payload?: Record<string, unknown>) =>
-    queue.mutateAsync({ type, payload }).then(
-      () => void toast.success(type === "generate" ? "Test generation queued" : "Regeneration queued"),
-      (e) => void toast.error(message(e)),
-    );
 
   return (
     <div className="space-y-6">
@@ -47,8 +59,8 @@ export function ScenariosTab({ projectId, jobs }: { projectId: string; jobs?: Jo
           <Button variant="outline" disabled={!drafts.length || update.isPending} onClick={() => save(drafts.map((s) => s.id), { status: "approved", review_comment: null })}>
             <Check className="size-4" /> Approve all
           </Button>
-          <Button disabled={!approved.length || generating || queue.isPending} onClick={() => start("generate")}>
-            <Sparkles className="size-4" /> {generating ? "Generating…" : `Generate tests (${approved.length})`}
+          <Button disabled={!withoutTests.length || generating || queue.isPending} title={approved.length && !withoutTests.length ? "Every approved scenario has tests" : undefined} onClick={() => start("generate")}>
+            <Sparkles className="size-4" /> {generating ? "Generating…" : `Generate tests (${withoutTests.length})`}
           </Button>
         </div>
       </div>
@@ -64,11 +76,11 @@ export function ScenariosTab({ projectId, jobs }: { projectId: string; jobs?: Jo
       ))}
 
       <Coverage requirements={requirements} scenarios={scenarios} />
-      <Panel title="Will be generated" hint="Only approved scenarios become tests.">
-        {approved.length ? (
-          <ul className="list-inside list-disc space-y-1 text-sm">{approved.map((s) => <li key={s.id}>{s.title}</li>)}</ul>
+      <Panel title="Will be generated" hint="Approved scenarios that have no tests yet. Finished tests are kept, so you can stop and continue at any time.">
+        {withoutTests.length ? (
+          <ul className="list-inside list-disc space-y-1 text-sm">{withoutTests.map((s) => <li key={s.id}>{s.title}</li>)}</ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Approve at least one scenario.</p>
+          <p className="text-sm text-muted-foreground">{approved.length ? "Every approved scenario has tests." : "Approve at least one scenario."}</p>
         )}
       </Panel>
     </div>

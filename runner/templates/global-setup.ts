@@ -5,18 +5,25 @@ export default async function globalSetup() {
   for (const k of ['BASE_URL', 'LOGIN_URL', 'TEST_USER', 'TEST_PASSWORD']) {
     if (!process.env[k]) throw new Error(`Set ${k} before running the tests (see README.md)`);
   }
+  await signIn(process.env.TEST_USER!, process.env.TEST_PASSWORD!, '.auth/state.json');
+  // Optional: an account with fewer rights, for access tests.
+  const { TEST_SECOND_USER, TEST_SECOND_PASSWORD } = process.env;
+  if (TEST_SECOND_USER && TEST_SECOND_PASSWORD) await signIn(TEST_SECOND_USER, TEST_SECOND_PASSWORD, '.auth/second.json');
+}
+
+async function signIn(user: string, password: string, file: string) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
     await page.goto(process.env.LOGIN_URL!);
     const loginPath = new URL(page.url()).pathname;
-    await fillFirst(page, /e-?mail|user ?name|login/i, 'email', process.env.TEST_USER!);
-    await fillFirst(page, /password/i, 'password', process.env.TEST_PASSWORD!);
+    await fillFirst(page, /e-?mail|user ?name|login/i, 'email', user);
+    await fillFirst(page, /password/i, 'password', password);
     await page.getByRole('button', { name: /sign in|log ?in|submit|continue/i }).first().click();
     await page.waitForURL((u) => u.pathname !== loginPath, { timeout: 10_000 }).catch(() => {
-      throw new Error('Login failed: still on the login page. Check TEST_USER and TEST_PASSWORD.');
+      throw new Error(`Login failed for ${user}: still on the login page. Check the user name and password.`);
     });
-    await page.context().storageState({ path: '.auth/state.json' });
+    await page.context().storageState({ path: file });
   } finally {
     await browser.close();
   }

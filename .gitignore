@@ -9,3 +9,4 @@ runner/generated-tests/**/playwright-report/
 *.tsbuildinfo
 runner/generated-tests/**/.auth/
 runner/generated-tests/sample-*/
+runner/.cache/

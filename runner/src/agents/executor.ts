@@ -27,28 +27,31 @@ interface PwResult {
   errors?: { message?: string }[];
   attachments: { name: string; path?: string }[];
 }
-interface PwSpec {
+export interface PwSpec {
   title: string;
   file: string;
   tests: { annotations: { type: string; description?: string }[]; results: PwResult[] }[];
 }
-interface PwSuite {
+export interface PwSuite {
   specs?: PwSpec[];
   suites?: PwSuite[];
 }
-interface PwReport {
+export interface PwReport {
   suites: PwSuite[];
   errors: { message?: string }[];
 }
 
 const stripAnsi = (s: string) => s.replace(/\u001b\[[0-9;]*m/g, "");
-const specsOf = (s: PwSuite): PwSpec[] => [...(s.specs ?? []), ...(s.suites ?? []).flatMap(specsOf)];
-const joinErrors = (errors: { message?: string }[] = []) => maskString(stripAnsi(errors.map((e) => e.message ?? "").join("\n\n"))).slice(0, 4000);
+export const specsOf = (s: PwSuite): PwSpec[] => [...(s.specs ?? []), ...(s.suites ?? []).flatMap(specsOf)];
+export const joinErrors = (errors: { message?: string }[] = []) => maskString(stripAnsi(errors.map((e) => e.message ?? "").join("\n\n"))).slice(0, 4000);
 
 export async function runTests(project: Project, emit: Emit) {
   const { data, error } = await db.from("scripts").select("*").eq("project_id", project.id);
   if (error) throw new Error(`load scripts: ${error.message}`);
-  const scripts = Script.array().parse(data);
+  // Tests of a scenario that was rejected later do not run.
+  const { data: rejected, error: rejErr } = await db.from("scenarios").select("id").eq("project_id", project.id).neq("status", "approved");
+  if (rejErr) throw new Error(`load scenarios: ${rejErr.message}`);
+  const scripts = Script.array().parse(data).filter((s) => !rejected.some((r) => r.id === s.scenario_id));
   const tests = scripts.filter((s) => s.file_path.endsWith(".spec.ts"));
   if (tests.length === 0) throw new Error("There are no generated tests to run yet");
   const password = await getProjectPassword(project.id);
@@ -92,11 +95,11 @@ function killTree(child: ChildProcess) {
   else child.kill();
 }
 
-async function runPlaywright(dir: string, project: Project, password: string, emit: Emit): Promise<PwReport> {
+export async function runPlaywright(dir: string, project: Project, password: string, emit: Emit, files: string[] = []): Promise<PwReport> {
   const reportFile = path.join(dir, "test-results", "report.json");
   rmSync(reportFile, { force: true });
   const cli = createRequire(path.join(dir, "package.json")).resolve("@playwright/test/cli");
-  const child = spawn(process.execPath, [cli, "test"], { cwd: dir, env: childEnv(project, password) });
+  const child = spawn(process.execPath, [cli, "test", ...files], { cwd: dir, env: childEnv(project, password) });
   onStop(() => killTree(child));
   let tail = "";
   let buffer = "";
