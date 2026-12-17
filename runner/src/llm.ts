@@ -41,6 +41,7 @@ export interface LlmOptions {
   emit?: Emit;
   agent?: string;
   maxTokens?: number;
+  effort?: "low" | "medium" | "high"; // omitted = model default (high on Sonnet 5.5)
 }
 
 /** One structured-output call. Returns data validated by `schema`; retries once with the validation error. */
@@ -63,7 +64,7 @@ export async function llmJson<S extends z.ZodType>(
         fallbacks: "default",
         system: cachedSystem(system),
         messages: [{ role: "user", content: prompt }],
-        output_config: { format: betaZodOutputFormat(schema) },
+        output_config: { format: betaZodOutputFormat(schema), ...(opts.effort && { effort: opts.effort }) },
       });
       await opts.emit?.(agent, "info", `LLM call ${attempt} (${res.usage.output_tokens} output tokens)`, {
         usage: usageData(res.usage),
@@ -110,9 +111,16 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.firstUserMessage }];
   let steps = 0;
   let finalText = "";
+  let llmCalls = 0;
+  const usage = { model: llmModel(), input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  // One usage event for the whole loop keeps the live log readable.
+  const finish = async (stoppedBy: ToolLoopResult["stoppedBy"]): Promise<ToolLoopResult> => {
+    await opts.emit?.(agent, "info", `LLM loop: ${llmCalls} calls, ${usage.output_tokens} output tokens`, { usage });
+    return { steps, stoppedBy, finalText };
+  };
 
   while (true) {
-    if (opts.deadlineMs && Date.now() > opts.deadlineMs) return { steps, stoppedBy: "deadline", finalText };
+    if (opts.deadlineMs && Date.now() > opts.deadlineMs) return finish("deadline");
     const res = await getClient().beta.messages.create({
       model: llmModel(),
       max_tokens: opts.maxTokens ?? 16000,
@@ -121,9 +129,15 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       cache_control: { type: "ephemeral" }, // caches the growing conversation prefix
       system: cachedSystem(opts.system),
       tools: opts.tools,
+      ...(opts.effort && { output_config: { effort: opts.effort } }),
       messages,
     });
-    await opts.emit?.(agent, "info", `LLM step ${steps + 1}`, { usage: usageData(res.usage) });
+    llmCalls++;
+    const u = usageData(res.usage);
+    usage.input_tokens += u.input_tokens;
+    usage.output_tokens += u.output_tokens;
+    usage.cache_read_input_tokens += u.cache_read_input_tokens;
+    usage.cache_creation_input_tokens += u.cache_creation_input_tokens;
 
     finalText = res.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -131,12 +145,12 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       .join("\n");
     messages.push({ role: "assistant", content: res.content });
 
-    if (res.stop_reason === "refusal") return { steps, stoppedBy: "refusal", finalText };
-    if (res.stop_reason === "max_tokens") return { steps, stoppedBy: "max_tokens", finalText };
+    if (res.stop_reason === "refusal") return finish("refusal");
+    if (res.stop_reason === "max_tokens") return finish("max_tokens");
     if (res.stop_reason === "pause_turn") continue;
 
     const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (calls.length === 0) return { steps, stoppedBy: "end_turn", finalText };
+    if (calls.length === 0) return finish("end_turn");
 
     // Run every call of this turn, then return ALL results in one user message.
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
@@ -154,7 +168,7 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     }
     messages.push({ role: "user", content: results });
 
-    if (stop) return { steps, stoppedBy: "done", finalText };
-    if (steps >= opts.maxSteps) return { steps, stoppedBy: "step_budget", finalText };
+    if (stop) return finish("done");
+    if (steps >= opts.maxSteps) return finish("step_budget");
   }
 }

@@ -1,9 +1,11 @@
 // Routes a claimed job to its agent and records the outcome on the job row.
 import type { Job } from "@qagent/shared";
 import { createEmitter } from "./events";
-import { finishJob } from "./jobs";
+import { finishJob, queueJob } from "./jobs";
 import { loadProject } from "./projects";
 import { runPreflight } from "./agents/preflight";
+import { runReader } from "./agents/reader";
+import { runExplorer } from "./agents/explorer";
 import { maskString } from "./mask";
 
 export async function handleJob(job: Job) {
@@ -16,6 +18,13 @@ export async function handleJob(job: Job) {
       case "preflight": {
         const r = await runPreflight(project, emit);
         await finishJob(job.id, r.ok ? "done" : "failed", r.ok ? undefined : `${r.step}: ${r.reason}`);
+        return;
+      }
+      case "explore": {
+        const requirements = await runReader(project, emit);
+        await runExplorer(project, requirements, emit);
+        await finishJob(job.id, "done");
+        await queueJob(project.id, "plan");
         return;
       }
       default:

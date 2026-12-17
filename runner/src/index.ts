@@ -15,6 +15,10 @@ if (missing.length) {
 }
 if (!isSet("ANTHROPIC_API_KEY")) console.warn("[runner] ANTHROPIC_API_KEY not set: preflight works, LLM agents will fail");
 
+// Keys must never show up in events, even inside an error message.
+const { registerSecret } = await import("./mask");
+for (const k of ["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "JIRA_API_TOKEN"]) registerSecret(process.env[k]?.trim());
+
 const { failStaleJobs, pollLoop } = await import("./jobs");
 const { handleJob } = await import("./orchestrator");
 

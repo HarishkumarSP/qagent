@@ -1,5 +1,5 @@
 // Job queue on the `jobs` table: poll every 2 s, claim atomically, record status + timestamps.
-import { Job } from "@qagent/shared";
+import { Job, type JobType } from "@qagent/shared";
 import { db } from "./db";
 
 const POLL_MS = 2000;
@@ -33,6 +33,11 @@ export async function finishJob(id: string, status: "done" | "failed", error?: s
     .update({ status, error: error ?? null, finished_at: new Date().toISOString() })
     .eq("id", id);
   if (e) console.error(`[jobs] could not finish job ${id}: ${e.message}`);
+}
+
+export async function queueJob(projectId: string, type: JobType) {
+  const { error } = await db.from("jobs").insert({ project_id: projectId, type });
+  if (error) throw new Error(`queue ${type} job: ${error.message}`);
 }
 
 /** Jobs left 'running' by a runner that crashed or was stopped can never finish: fail them on startup. */

@@ -1,8 +1,9 @@
 // Preflight (US-01 AC2): is the URL reachable, and do the stored credentials log in?
 // Reports WHICH step failed. Sets projects.status = 'ready' | 'preflight_failed'.
-import { chromium, type Page } from "playwright";
+import { chromium } from "playwright";
 import type { Project } from "@qagent/shared";
 import type { Emit } from "../events";
+import { submitLogin } from "../login";
 import { getProjectPassword } from "../secrets";
 import { setProjectStatus } from "../projects";
 import { maskString } from "../mask";
@@ -41,43 +42,13 @@ async function check(project: Project, emit: Emit): Promise<PreflightResult> {
   try {
     const page = await browser.newPage();
     await page.goto(project.login_url, { timeout: 15_000 });
-    const loginPath = new URL(page.url()).pathname;
-
-    await fillFirst(page, [() => page.getByLabel(/e-?mail|user ?name|login/i), () => page.locator("input[type=email]"), () => page.locator("input[type=text]")], project.login_user, "username");
-    await fillFirst(page, [() => page.getByLabel(/password/i), () => page.locator("input[type=password]")], password, "password");
-
-    const submit = page.getByRole("button", { name: /sign in|log ?in|submit|continue/i }).first();
-    if (await submit.count()) await submit.click();
-    else await page.locator("input[type=password]").first().press("Enter");
-
-    const outcome = await Promise.race([
-      page.waitForURL((u) => u.pathname !== loginPath, { timeout: 10_000 }).then(() => "left" as const),
-      page.getByRole("alert").filter({ hasText: /\S/ }).first().waitFor({ timeout: 10_000 }).then(() => "alert" as const),
-    ]).catch(() => "timeout" as const);
-
-    if (outcome === "left") {
-      await emit(AGENT, "success", `Login OK: landed on ${new URL(page.url()).pathname}`);
-      return { ok: true };
-    }
-    if (outcome === "alert") {
-      const text = maskString((await page.getByRole("alert").filter({ hasText: /\S/ }).first().innerText()).trim());
-      return { ok: false, step: "login", reason: `Login rejected: ${text}` };
-    }
-    return { ok: false, step: "login", reason: "Login rejected: still on the login page after 10 s" };
+    const login = await submitLogin(page, project, password);
+    if (!login.ok) return { ok: false, step: "login", reason: login.reason };
+    await emit(AGENT, "success", `Login OK: landed on ${login.landedOn}`);
+    return { ok: true };
   } catch (e) {
     return { ok: false, step: "login", reason: `Login page error: ${maskString((e as Error).message.split("\n")[0])}` };
   } finally {
     await browser.close();
   }
-}
-
-async function fillFirst(page: Page, candidates: (() => ReturnType<Page["locator"]>)[], value: string, what: string) {
-  for (const make of candidates) {
-    const loc = make().first();
-    if (await loc.count()) {
-      await loc.fill(value);
-      return;
-    }
-  }
-  throw new Error(`could not find the ${what} field`);
 }
