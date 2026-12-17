@@ -66,6 +66,24 @@ export function useEnqueueJob(projectId: string) {
   });
 }
 
+/** Ends a queued or running job. The runner sees the change within 2 s and cancels the work; this also works when the runner is down. */
+export function useStopJob(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (jobId: string) => {
+      unwrap(
+        await sb().from("jobs").update({ status: "failed", error: "Stopped by the user", finished_at: new Date().toISOString() })
+          .eq("id", jobId).in("status", ["queued", "running"]).select("id"),
+      );
+      unwrap(await sb().from("projects").update({ status: "new" }).eq("id", projectId).eq("status", "checking").select("id"));
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.jobs(projectId) });
+      void qc.invalidateQueries({ queryKey: keys.project(projectId) });
+    },
+  });
+}
+
 const slugify = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "project";
 

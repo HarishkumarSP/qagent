@@ -9,7 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Kpis, Pipeline } from "@/components/Pipeline";
-import { useProjectRefresh } from "@/lib/data";
+import { JobBar } from "@/components/JobBar";
+import { friendlyError, NextStep } from "@/components/NextStep";
+import { isActiveJob, useProjectRefresh } from "@/lib/data";
 import { AppMapTab } from "./tabs/AppMapTab";
 import { ScenariosTab } from "./tabs/ScenariosTab";
 import { ScriptsTab } from "./tabs/ScriptsTab";
@@ -26,6 +28,10 @@ export function ProjectPage() {
   const { data: jobs, error: jobsError } = useJobs(id);
   useProjectRefresh(id, jobs);
   const [tab, setTab] = useState("overview");
+  const activeJob = jobs?.filter(isActiveJob).at(-1); // oldest first: that is the one being worked on
+  // A saved "checking" is only true while a check is active, for example not after the runner was closed.
+  const checking = jobs?.some((j) => j.type === "preflight" && isActiveJob(j)) ?? false;
+  const status = checking ? "checking" : project?.status === "checking" && jobs ? "new" : project?.status;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col p-8">
@@ -38,10 +44,11 @@ export function ProjectPage() {
         <>
           <div className="mt-3 flex items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
-            <StatusBadge status={project.status} />
+            <StatusBadge status={status ?? project.status} />
           </div>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{project.base_url}</p>
 
+          {activeJob && <JobBar key={activeJob.id} projectId={project.id} job={activeJob} onShowLog={() => setTab("log")} />}
           <Tabs value={tab} onValueChange={setTab} className="mt-6 flex min-h-0 flex-1 flex-col">
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -54,7 +61,7 @@ export function ProjectPage() {
               <TabsTrigger value="tickets">Tickets</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="mt-6">
-              <Overview project={project} jobs={jobs} jobsError={jobsError} />
+              <Overview project={project} jobs={jobs} jobsError={jobsError} checking={checking} onOpen={setTab} />
             </TabsContent>
             <TabsContent value="log" className="mt-6 flex min-h-0 flex-1 flex-col">
               <LiveLog projectId={project.id} />
@@ -72,13 +79,14 @@ export function ProjectPage() {
   );
 }
 
-const isActive = (j: Job) => j.status === "queued" || j.status === "running";
+const JOB_NAME: Record<Job["type"], string> = {
+  preflight: "Connection check", explore: "Exploration", plan: "Scenario writing", generate: "Test generation", run: "Test run", send_ticket: "Ticket",
+};
 
-function Overview({ project, jobs, jobsError }: { project: Project; jobs?: Job[]; jobsError: Error | null }) {
+function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Project; jobs?: Job[]; jobsError: Error | null; checking: boolean; onOpen: (tab: string) => void }) {
   const enqueue = useEnqueueJob(project.id);
-  const lastPreflight = jobs?.find((j) => j.type === "preflight");
-  const checking = project.status === "checking" || (lastPreflight ? isActive(lastPreflight) : false);
-  const exploring = jobs?.some((j) => j.type === "explore" && isActive(j)) ?? false;
+  const exploring = jobs?.some((j) => j.type === "explore" && isActiveJob(j)) ?? false;
+  const last = jobs?.[0];
 
   async function run(type: "preflight" | "explore") {
     try {
@@ -91,7 +99,8 @@ function Overview({ project, jobs, jobsError }: { project: Project; jobs?: Job[]
 
   return (
     <div className="max-w-4xl space-y-6">
-      <Pipeline project={project} jobs={jobs} />
+      <Pipeline project={project} jobs={jobs} onOpen={onOpen} />
+      {jobs && <NextStep project={project} jobs={jobs} onOpen={onOpen} />}
       <Kpis projectId={project.id} />
       <div className="rounded-lg border border-border p-5">
         <h2 className="font-medium">Connection</h2>
@@ -99,12 +108,12 @@ function Overview({ project, jobs, jobsError }: { project: Project; jobs?: Job[]
           Checks that <span className="font-mono">{project.base_url}</span> is reachable and that the test login works.
         </p>
 
-        {project.status === "preflight_failed" && lastPreflight?.error && (
+        {last?.status === "failed" && last.error && (
           <p role="alert" className="mt-4 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-            {lastPreflight.error}
+            <span className="font-medium">{JOB_NAME[last.type]}:</span> {friendlyError(last.error)}
           </p>
         )}
-        {project.status === "ready" && (
+        {project.status === "ready" && !checking && (
           <p className="mt-4 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
             URL reachable and login OK. Exploration can start.
           </p>

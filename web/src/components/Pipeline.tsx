@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 type State = "todo" | "active" | "done" | "failed";
 
-export function Pipeline({ project, jobs = [] }: { project: Project; jobs?: Job[] }) {
+export function Pipeline({ project, jobs = [], onOpen }: { project: Project; jobs?: Job[]; onOpen: (tab: string) => void }) {
   const { data: scenarios = [] } = useScenarios(project.id);
   const { data: runs = [] } = useRuns(project.id);
   const { data: tickets = [] } = useTickets(project.id);
@@ -18,27 +18,29 @@ export function Pipeline({ project, jobs = [] }: { project: Project; jobs?: Job[
   };
   const review: State = !scenarios.length ? "todo" : scenarios.some((s) => s.status === "draft") ? "active" : "done";
   const afterRun: State = !run ? "todo" : run.status === "analysing" ? "active" : run.status === "done" ? "done" : "todo";
-  const steps: [string, State][] = [
-    ["Preflight", fromJob("preflight")],
-    ["Explore", fromJob("explore")],
-    ["Plan", fromJob("plan")],
-    ["Review", review],
-    ["Generate", fromJob("generate")],
-    ["Run", run?.status === "analysing" ? "done" : fromJob("run")],
-    ["Analyse", afterRun],
-    ["Report", tickets.length ? "done" : "todo"],
+  const steps: [name: string, state: State, tab: string][] = [
+    ["Preflight", fromJob("preflight"), "log"],
+    ["Explore", fromJob("explore"), "map"],
+    ["Plan", fromJob("plan"), "scenarios"],
+    ["Review", review, "scenarios"],
+    ["Generate", fromJob("generate"), "scripts"],
+    ["Run", run?.status === "analysing" ? "done" : fromJob("run"), "runs"],
+    ["Analyse", afterRun, "failures"],
+    ["Report", tickets.length ? "done" : "todo", "tickets"],
   ];
 
   return (
     <ol className="flex flex-wrap gap-x-2 gap-y-3 rounded-lg border border-border p-4" aria-label="Pipeline">
-      {steps.map(([name, state], i) => (
-        <li key={name} className="flex items-center gap-2 text-sm" aria-label={`${name}: ${state}`}>
+      {steps.map(([name, state, tab], i) => (
+        <li key={name} className="flex items-center gap-2 text-sm">
+          <button onClick={() => onOpen(tab)} aria-label={`${name}: ${state}`} className="flex items-center gap-2 rounded-md hover:underline">
           <span className={cn("flex size-6 items-center justify-center rounded-full border text-xs",
             state === "done" && "border-emerald-500/50 bg-emerald-500/15 text-emerald-300", state === "active" && "border-sky-500/50 bg-sky-500/15 text-sky-300",
             state === "failed" && "border-red-500/50 bg-red-500/15 text-red-300", state === "todo" && "border-border text-muted-foreground")}>
             {state === "done" ? <Check className="size-3.5" /> : state === "failed" ? <CircleAlert className="size-3.5" /> : state === "active" && name !== "Review" ? <Loader2 className="size-3.5 animate-spin" /> : i + 1}
           </span>
           <span className={state === "todo" ? "text-muted-foreground" : ""}>{name}</span>
+          </button>
           {i < steps.length - 1 && <span className="h-px w-4 bg-border" />}
         </li>
       ))}

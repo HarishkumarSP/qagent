@@ -12,6 +12,7 @@ import { db } from "../db";
 import type { Emit } from "../events";
 import { guard, GuardError, isAllowed } from "../guard";
 import { llmJson, llmToolLoop, type ToolOutcome } from "../llm";
+import { onStop } from "../stop";
 import { submitLogin } from "../login";
 import { getProjectPassword } from "../secrets";
 import type { ReadRequirement } from "./reader";
@@ -150,6 +151,7 @@ export async function runExplorer(project: Project, requirements: ReadRequiremen
 
   const rec = new Recorder(new URL(project.base_url).origin);
   const browser = await chromium.launch();
+  onStop(() => browser.close().catch(() => {}));
   let summary = "";
   try {
     const context = await browser.newContext();

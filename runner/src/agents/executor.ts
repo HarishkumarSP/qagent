@@ -1,6 +1,6 @@
 // Executor (US-06): runs the generated tests with plain Playwright, saves results and masked evidence,
 // then hands every failure to the analyst.
-import { spawn } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +11,7 @@ import type { Emit } from "../events";
 import { uploadEvidence, type EvidenceKey } from "../evidence";
 import { maskString } from "../mask";
 import { getProjectPassword } from "../secrets";
+import { onStop, throwIfStopped } from "../stop";
 import { readableFile, writeWorkspace } from "../workspace";
 import { analyseRun, type FailedTest } from "./analyst";
 
@@ -85,11 +86,18 @@ function childEnv(project: Project, password: string): NodeJS.ProcessEnv {
   return { ...env, BASE_URL: project.base_url, LOGIN_URL: project.login_url, TEST_USER: project.login_user, TEST_PASSWORD: password, NO_COLOR: "1" };
 }
 
+/** Playwright starts worker processes and browsers: on Windows a plain kill would leave them running. */
+function killTree(child: ChildProcess) {
+  if (process.platform === "win32" && child.pid) execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], () => {});
+  else child.kill();
+}
+
 async function runPlaywright(dir: string, project: Project, password: string, emit: Emit): Promise<PwReport> {
   const reportFile = path.join(dir, "test-results", "report.json");
   rmSync(reportFile, { force: true });
   const cli = createRequire(path.join(dir, "package.json")).resolve("@playwright/test/cli");
   const child = spawn(process.execPath, [cli, "test"], { cwd: dir, env: childEnv(project, password) });
+  onStop(() => killTree(child));
   let tail = "";
   let buffer = "";
   const progress: Promise<void>[] = [];
@@ -102,14 +110,15 @@ async function runPlaywright(dir: string, project: Project, password: string, em
       const m = l.match(/^\s*(ok|x|✓|✘)\s+\d+\s+(.*)$/);
       if (!m) continue;
       const passed = m[1] === "ok" || m[1] === "✓";
-      progress.push(emit(AGENT, passed ? "success" : "error", `${passed ? "Passed" : "Failed"}: ${m[2].trim()}`));
+      progress.push(emit(AGENT, passed ? "success" : "error", `${passed ? "Passed" : "Failed"}: ${m[2].trim()}`).catch(() => {})); // emit throws once the job is stopped
     }
   });
   child.stderr.on("data", (c: Buffer) => (tail = (tail + stripAnsi(c.toString())).slice(-2000)));
-  const timer = setTimeout(() => child.kill(), RUN_TIMEOUT_MS);
+  const timer = setTimeout(() => killTree(child), RUN_TIMEOUT_MS);
   await new Promise<void>((resolve, reject) => child.on("close", () => resolve()).on("error", reject));
   clearTimeout(timer);
   await Promise.all(progress);
+  throwIfStopped();
   if (!existsSync(reportFile)) throw new Error(`Playwright produced no report: ${maskString(tail.trim().slice(-500))}`);
   return JSON.parse(readFileSync(reportFile, "utf8")) as PwReport;
 }

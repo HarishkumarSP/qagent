@@ -31,7 +31,8 @@ export async function finishJob(id: string, status: "done" | "failed", error?: s
   const { error: e } = await db
     .from("jobs")
     .update({ status, error: error ?? null, finished_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("status", "running"); // keep the outcome of a job the user stopped
   if (e) console.error(`[jobs] could not finish job ${id}: ${e.message}`);
 }
 
@@ -49,6 +50,9 @@ export async function failStaleJobs() {
     .select("id");
   if (error) console.error(`[jobs] could not clean stale jobs: ${error.message}`);
   else if (data.length) console.warn(`[jobs] marked ${data.length} stale running job(s) as failed`);
+  // Their project and run must not look busy for ever.
+  await db.from("projects").update({ status: "new" }).eq("status", "checking");
+  await db.from("runs").update({ status: "failed", finished_at: new Date().toISOString() }).in("status", ["running", "analysing"]);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

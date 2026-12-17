@@ -2,7 +2,8 @@
 import type { Job } from "@qagent/shared";
 import { createEmitter } from "./events";
 import { finishJob, queueJob } from "./jobs";
-import { loadProject } from "./projects";
+import { loadProject, setProjectStatus } from "./projects";
+import { isStopped, throwIfStopped, watchForStop } from "./stop";
 import { runPreflight } from "./agents/preflight";
 import { runReader } from "./agents/reader";
 import { runExplorer } from "./agents/explorer";
@@ -12,6 +13,7 @@ import { maskString } from "./mask";
 
 export async function handleJob(job: Job) {
   const emit = createEmitter(job.project_id, job.id);
+  const endWatch = watchForStop(job.id);
   try {
     const project = await loadProject(job.project_id);
     await emit("orchestrator", "info", `Job "${job.type}" started`);
@@ -25,6 +27,7 @@ export async function handleJob(job: Job) {
       case "explore": {
         const requirements = await runReader(project, emit);
         await runExplorer(project, requirements, emit);
+        throwIfStopped();
         await finishJob(job.id, "done");
         await queueJob(project.id, "plan");
         return;
@@ -43,8 +46,16 @@ export async function handleJob(job: Job) {
         throw new Error(`Job type "${job.type}" is not implemented yet`);
     }
   } catch (e) {
+    if (isStopped()) {
+      endWatch();
+      if (job.type === "preflight") await setProjectStatus(job.project_id, "new");
+      await emit("orchestrator", "warn", `Job "${job.type}" was stopped by the user`);
+      return;
+    }
     const msg = maskString(e instanceof Error ? e.message : String(e));
     await emit("orchestrator", "error", `Job "${job.type}" failed: ${msg}`);
     await finishJob(job.id, "failed", msg);
+  } finally {
+    endWatch();
   }
 }

@@ -7,6 +7,7 @@ import { submitLogin } from "../login";
 import { getProjectPassword } from "../secrets";
 import { setProjectStatus } from "../projects";
 import { maskString } from "../mask";
+import { onStop, stopSignal } from "../stop";
 
 const AGENT = "preflight";
 export type PreflightResult = { ok: true } | { ok: false; step: "reachability" | "credentials" | "login"; reason: string };
@@ -24,7 +25,7 @@ async function check(project: Project, emit: Emit): Promise<PreflightResult> {
   // 1. reachability
   await emit(AGENT, "info", `Checking ${project.base_url}`);
   try {
-    const res = await fetch(project.base_url, { signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(project.base_url, { signal: AbortSignal.any([AbortSignal.timeout(10_000), stopSignal()]) });
     if (res.status >= 500) return { ok: false, step: "reachability", reason: `URL unreachable: HTTP ${res.status}` };
     await emit(AGENT, "success", `URL reachable (HTTP ${res.status})`);
   } catch (e) {
@@ -39,6 +40,7 @@ async function check(project: Project, emit: Emit): Promise<PreflightResult> {
   // 3. real browser login
   await emit(AGENT, "info", `Logging in at ${project.login_url} as ${project.login_user}`);
   const browser = await chromium.launch();
+  onStop(() => browser.close().catch(() => {}));
   try {
     const page = await browser.newPage();
     await page.goto(project.login_url, { timeout: 15_000 });

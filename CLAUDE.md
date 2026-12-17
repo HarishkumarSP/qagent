@@ -124,6 +124,7 @@ Planted: **duplicate student_id CSV → 500 + stack trace in logs/app.log** (bac
 | R5 Executor | ✅ | `run` job → Playwright child process → masked evidence uploaded. Verified with the hand-written sample (`pnpm seed:sample`, needs `DEMO_TEST_PASSWORD`): 13 tests, 10 pass, 3 fail as expected. Screenshots, videos and trace page snapshots are not pixel-masked. API tests use the cookie session only. |
 | R6 Analyst | 🟡 | Rules verified: duplicate CSV → backend_defect, `BREAK_UI=1` → script_issue, app down → environment_issue. The LLM explanation has never run for real; without Claude the rules stand alone. |
 | R7 Reporter | 🟡 | Drafts, de-duplication, create and comment verified against a local Jira stand-in. Real Jira untested. |
+| Stop button | ✅ | Every tab shows the active job with **Stop**. The web app marks the job `failed` ("Stopped by the user"); `runner/src/stop.ts` sees it within 1.5 s and closes the browser, kills the Playwright process tree or aborts the LLM call. Verified for preflight, explore (hanging LLM stand-in) and run. |
 | W2–W7 Result tabs | ✅ | App map, Scenarios, Scripts, Runs, Failures, Tickets, plus Overview stepper and KPIs. Verified in a browser with the sample project. Generate and Regenerate were checked only up to the queued job (R3/R4 missing). |
 
 The sample project's scenarios and tests are hand-written, so it does **not** satisfy §9.3 (5 generated scenarios).

@@ -8,6 +8,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import "./env";
 import type { Emit } from "./events";
+import { stopSignal } from "./stop";
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
@@ -65,7 +66,7 @@ export async function llmJson<S extends z.ZodType>(
         system: cachedSystem(system),
         messages: [{ role: "user", content: prompt }],
         output_config: { format: betaZodOutputFormat(schema), ...(opts.effort && { effort: opts.effort }) },
-      });
+      }, { signal: stopSignal() });
       await opts.emit?.(agent, "info", `LLM call ${attempt} (${res.usage.output_tokens} output tokens)`, {
         usage: usageData(res.usage),
       });
@@ -131,7 +132,7 @@ export async function llmToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       tools: opts.tools,
       ...(opts.effort && { output_config: { effort: opts.effort } }),
       messages,
-    });
+    }, { signal: stopSignal() });
     llmCalls++;
     const u = usageData(res.usage);
     usage.input_tokens += u.input_tokens;
