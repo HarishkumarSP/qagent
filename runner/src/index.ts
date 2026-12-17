@@ -1,16 +1,29 @@
-// QAgent runner entry point (env check only; job polling arrives in R1).
+// QAgent runner: checks env, then polls `jobs` and runs agents until stopped (Ctrl+C).
 import { rootEnvPath } from "./env";
-import { JobType } from "@qagent/shared";
 
-const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH"];
-const OPTIONAL = ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
+const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH"];
+const OPTIONAL = ["ANTHROPIC_API_KEY", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
 
 // Print variable NAMES only, never values.
 const isSet = (k: string) => Boolean(process.env[k]?.trim());
-const missing = REQUIRED.filter((k) => !isSet(k));
 console.log(`[runner] env file: ${rootEnvPath}`);
-console.log(`[runner] required present: ${REQUIRED.filter(isSet).join(", ") || "(none)"}`);
-if (missing.length) console.warn(`[runner] required MISSING: ${missing.join(", ")}`);
-console.log(`[runner] optional present: ${OPTIONAL.filter(isSet).join(", ") || "(none)"}`);
-console.log(`[runner] job types: ${JobType.options.join(", ")}`);
-console.log("QAgent runner ready");
+console.log(`[runner] present: ${[...REQUIRED, ...OPTIONAL].filter(isSet).join(", ") || "(none)"}`);
+const missing = REQUIRED.filter((k) => !isSet(k));
+if (missing.length) {
+  console.error(`[runner] required MISSING: ${missing.join(", ")}`);
+  process.exit(1);
+}
+if (!isSet("ANTHROPIC_API_KEY")) console.warn("[runner] ANTHROPIC_API_KEY not set: preflight works, LLM agents will fail");
+
+const { failStaleJobs, pollLoop } = await import("./jobs");
+const { handleJob } = await import("./orchestrator");
+
+let stopping = false;
+process.on("SIGINT", () => {
+  console.log("[runner] stopping after the current job…");
+  stopping = true;
+});
+
+await failStaleJobs();
+console.log("QAgent runner ready: polling jobs every 2 s");
+await pollLoop(handleJob, () => stopping);

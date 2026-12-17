@@ -1,0 +1,65 @@
+// Job queue on the `jobs` table: poll every 2 s, claim atomically, record status + timestamps.
+import { Job } from "@qagent/shared";
+import { db } from "./db";
+
+const POLL_MS = 2000;
+
+/** Claim the oldest queued job. The status='queued' condition on the update makes the claim atomic. */
+export async function claimNextJob(): Promise<Job | null> {
+  const { data: next, error } = await db
+    .from("jobs")
+    .select("id")
+    .eq("status", "queued")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`poll jobs: ${error.message}`);
+  if (!next) return null;
+
+  const { data: claimed, error: claimErr } = await db
+    .from("jobs")
+    .update({ status: "running", started_at: new Date().toISOString() })
+    .eq("id", next.id)
+    .eq("status", "queued")
+    .select()
+    .maybeSingle();
+  if (claimErr) throw new Error(`claim job: ${claimErr.message}`);
+  return claimed ? Job.parse(claimed) : null; // null: someone else claimed it first
+}
+
+export async function finishJob(id: string, status: "done" | "failed", error?: string) {
+  const { error: e } = await db
+    .from("jobs")
+    .update({ status, error: error ?? null, finished_at: new Date().toISOString() })
+    .eq("id", id);
+  if (e) console.error(`[jobs] could not finish job ${id}: ${e.message}`);
+}
+
+/** Jobs left 'running' by a runner that crashed or was stopped can never finish: fail them on startup. */
+export async function failStaleJobs() {
+  const { data, error } = await db
+    .from("jobs")
+    .update({ status: "failed", error: "runner restarted while the job was running", finished_at: new Date().toISOString() })
+    .eq("status", "running")
+    .select("id");
+  if (error) console.error(`[jobs] could not clean stale jobs: ${error.message}`);
+  else if (data.length) console.warn(`[jobs] marked ${data.length} stale running job(s) as failed`);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Never throws: errors are logged and the loop keeps polling. */
+export async function pollLoop(handle: (job: Job) => Promise<void>, shouldStop: () => boolean) {
+  while (!shouldStop()) {
+    try {
+      const job = await claimNextJob();
+      if (job) {
+        await handle(job);
+        continue; // look for the next job immediately
+      }
+    } catch (e) {
+      console.error(`[jobs] poll error: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    await sleep(POLL_MS);
+  }
+}
