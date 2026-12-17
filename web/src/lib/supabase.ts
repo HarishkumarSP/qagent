@@ -12,3 +12,9 @@ export const missingSupabaseEnv: string[] = [
 /** null when env vars are missing: the UI shows a warning instead of crashing. */
 export const supabase: SupabaseClient | null =
   url && anonKey ? createClient(url, anonKey) : null;
+
+/** For code that only runs once the app is configured (App renders a setup screen otherwise). */
+export function sb(): SupabaseClient {
+  if (!supabase) throw new Error(`Supabase is not configured (${missingSupabaseEnv.join(", ")})`);
+  return supabase;
+}

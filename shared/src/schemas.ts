@@ -257,3 +257,32 @@ export const AnalystVerdict = z.object({
   evidence_quotes: z.array(z.string()),
 });
 export type AnalystVerdict = z.infer<typeof AnalystVerdict>;
+
+// ---------- forms ----------
+const httpUrl = z
+  .string()
+  .trim()
+  .url("Enter a full URL, e.g. http://localhost:4000")
+  .refine((u) => /^https?:\/\//i.test(u), "URL must start with http:// or https://");
+
+/** "New project" form (US-01). The password goes ONLY to rpc create_project_secret, never to a table. */
+export const NewProjectInput = z.object({
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  base_url: httpUrl,
+  login_url: httpUrl,
+  login_user: z.string().trim().min(1, "Test username is required"),
+  password: z.string().min(1, "Test password is required"),
+  requirements_md: z.string().trim().min(10, "Paste or upload the requirements (at least a few lines)"),
+  allowed_paths: z.array(z.string().trim().regex(/^\//, "Paths must start with /")),
+  blocked_words: z.array(z.string().trim().min(1)),
+  jira_auto_create: z.boolean(),
+});
+export type NewProjectInput = z.infer<typeof NewProjectInput>;
+
+/** Project statuses written by the runner (projects.status is free text in the DB). */
+export const PROJECT_STATUS_LABELS: Record<string, string> = {
+  new: "Not checked",
+  checking: "Checking…",
+  ready: "Ready",
+  preflight_failed: "Connection failed",
+};
