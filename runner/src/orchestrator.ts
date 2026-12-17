@@ -6,6 +6,8 @@ import { loadProject } from "./projects";
 import { runPreflight } from "./agents/preflight";
 import { runReader } from "./agents/reader";
 import { runExplorer } from "./agents/explorer";
+import { runTests } from "./agents/executor";
+import { sendTicket } from "./agents/reporter";
 import { maskString } from "./mask";
 
 export async function handleJob(job: Job) {
@@ -25,6 +27,16 @@ export async function handleJob(job: Job) {
         await runExplorer(project, requirements, emit);
         await finishJob(job.id, "done");
         await queueJob(project.id, "plan");
+        return;
+      }
+      case "run": {
+        await runTests(project, emit);
+        await finishJob(job.id, "done");
+        return;
+      }
+      case "send_ticket": {
+        await sendTicket(project, String(job.payload.ticketId ?? ""), emit);
+        await finishJob(job.id, "done");
         return;
       }
       default:

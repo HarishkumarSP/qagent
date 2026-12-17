@@ -7,3 +7,5 @@ runner/generated-tests/**/test-results/
 runner/generated-tests/**/playwright-report/
 *.log
 *.tsbuildinfo
+runner/generated-tests/**/.auth/
+runner/generated-tests/sample-*/

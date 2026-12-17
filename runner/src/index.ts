@@ -1,8 +1,8 @@
 // QAgent runner: checks env, then polls `jobs` and runs agents until stopped (Ctrl+C).
 import { rootEnvPath } from "./env";
 
-const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH"];
-const OPTIONAL = ["ANTHROPIC_API_KEY", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
+const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LLM_MODEL"];
+const OPTIONAL = ["ANTHROPIC_API_KEY", "TARGET_APP_LOG_PATH", "TARGET_FIXTURES_PATH", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
 
 // Print variable NAMES only, never values.
 const isSet = (k: string) => Boolean(process.env[k]?.trim());

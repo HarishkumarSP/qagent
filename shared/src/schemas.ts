@@ -57,6 +57,7 @@ export const ApiCall = z.object({
   statuses: z.array(z.number().int()),
   requestKeys: z.array(z.string()),
   responseKeys: z.array(z.string()),
+  seenOn: z.array(z.string()).default([]), // screen paths the call was made from
 });
 export const AppMap = z.object({
   screens: z.array(Screen),
@@ -184,7 +185,8 @@ export const Evidence = z.object({
   trace: z.string().optional(),
   har: z.string().optional(),
   console: z.string().optional(),
-}); // Storage paths: evidence/<run_id>/<result_id>/<file>
+  api: z.string().optional(), // API tests: request, response and timing of every call
+}); // paths inside the "evidence" bucket: <run_id>/<result_id>/<file>
 export type Evidence = z.infer<typeof Evidence>;
 
 export const Result = z.object({
@@ -222,6 +224,8 @@ export const TicketPayload = z.object({
   severity: z.enum(["low", "medium", "high", "critical"]),
   evidence_links: z.array(z.string()),
   log_excerpt: z.string(),
+  jira_url: z.string().optional(), // set once sent
+  dry_run: z.boolean().optional(), // JIRA_DRY_RUN was on when this draft was saved
 });
 export type TicketPayload = z.infer<typeof TicketPayload>;
 

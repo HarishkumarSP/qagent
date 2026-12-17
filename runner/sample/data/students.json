@@ -1,0 +1,6 @@
+{
+  "valid": { "filename": "students.csv", "csv": "student_id,name,grade\nA1001,Meera Nair,5\nA1002,Arjun Rao,6\n" },
+  "duplicates": { "filename": "students.csv", "csv": "student_id,name,grade\nB2001,Meera Nair,5\nB2001,Arjun Rao,6\nB2002,Sara Khan,7\n" },
+  "missingColumn": { "filename": "students.csv", "csv": "student_id,name\nC3001,Meera Nair\n" },
+  "notCsv": { "filename": "students.txt", "csv": "hello" }
+}
