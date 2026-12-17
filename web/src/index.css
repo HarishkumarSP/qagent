@@ -128,3 +128,13 @@
     @apply font-sans;
     }
 }
+
+/* React Flow zoom buttons in the dark theme */
+.react-flow .react-flow__controls-button {
+  background: var(--card);
+  border-color: var(--border);
+  fill: var(--foreground);
+}
+.react-flow .react-flow__attribution {
+  background: transparent;
+}

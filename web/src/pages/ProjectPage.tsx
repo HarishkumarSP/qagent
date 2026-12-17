@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Compass, Loader2, PlugZap, ScrollText, Sparkles } from "lucide-react";
+import { ArrowLeft, Compass, Loader2, PlugZap, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import type { AgentEvent, EventLevel, Job, Project } from "@qagent/shared";
 import { Button } from "@/components/ui/button";
@@ -8,23 +8,24 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Kpis, Pipeline } from "@/components/Pipeline";
+import { useProjectRefresh } from "@/lib/data";
+import { AppMapTab } from "./tabs/AppMapTab";
+import { ScenariosTab } from "./tabs/ScenariosTab";
+import { ScriptsTab } from "./tabs/ScriptsTab";
+import { RunsTab } from "./tabs/RunsTab";
+import { FailuresTab } from "./tabs/FailuresTab";
+import { TicketsTab } from "./tabs/TicketsTab";
 import { useEnqueueJob, useJobs, useLiveEvents, useProject } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-const LATER_TABS = [
-  { value: "map", label: "App map" },
-  { value: "scenarios", label: "Scenarios" },
-  { value: "scripts", label: "Scripts" },
-  { value: "runs", label: "Runs" },
-  { value: "failures", label: "Failures" },
-  { value: "tickets", label: "Tickets" },
-];
 
 export function ProjectPage() {
   const { id = "" } = useParams();
   const { data: project, isLoading, error, refetch } = useProject(id);
   // Lives here, not in a tab: the Realtime subscription must survive tab switches.
   const { data: jobs, error: jobsError } = useJobs(id);
+  useProjectRefresh(id, jobs);
+  const [tab, setTab] = useState("overview");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col p-8">
@@ -41,13 +42,16 @@ export function ProjectPage() {
           </div>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{project.base_url}</p>
 
-          <Tabs defaultValue="overview" className="mt-6 flex min-h-0 flex-1 flex-col">
+          <Tabs value={tab} onValueChange={setTab} className="mt-6 flex min-h-0 flex-1 flex-col">
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="log">Live log</TabsTrigger>
-              {LATER_TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>
-              ))}
+              <TabsTrigger value="map">App map</TabsTrigger>
+              <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
+              <TabsTrigger value="scripts">Scripts</TabsTrigger>
+              <TabsTrigger value="runs">Runs</TabsTrigger>
+              <TabsTrigger value="failures">Failures</TabsTrigger>
+              <TabsTrigger value="tickets">Tickets</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="mt-6">
               <Overview project={project} jobs={jobs} jobsError={jobsError} />
@@ -55,11 +59,12 @@ export function ProjectPage() {
             <TabsContent value="log" className="mt-6 flex min-h-0 flex-1 flex-col">
               <LiveLog projectId={project.id} />
             </TabsContent>
-            {LATER_TABS.map((t) => (
-              <TabsContent key={t.value} value={t.value} className="mt-6">
-                <EmptyState icon={Sparkles} title="Available after exploration" hint="Run Check connection, then Start exploration." />
-              </TabsContent>
-            ))}
+            <TabsContent value="map" className="mt-6"><AppMapTab projectId={project.id} /></TabsContent>
+            <TabsContent value="scenarios" className="mt-6"><ScenariosTab projectId={project.id} jobs={jobs} /></TabsContent>
+            <TabsContent value="scripts" className="mt-6"><ScriptsTab project={project} jobs={jobs} onRun={() => setTab("runs")} /></TabsContent>
+            <TabsContent value="runs" className="mt-6"><RunsTab projectId={project.id} /></TabsContent>
+            <TabsContent value="failures" className="mt-6"><FailuresTab projectId={project.id} /></TabsContent>
+            <TabsContent value="tickets" className="mt-6"><TicketsTab projectId={project.id} jobs={jobs} /></TabsContent>
           </Tabs>
         </>
       )}
@@ -85,7 +90,9 @@ function Overview({ project, jobs, jobsError }: { project: Project; jobs?: Job[]
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
+      <Pipeline project={project} jobs={jobs} />
+      <Kpis projectId={project.id} />
       <div className="rounded-lg border border-border p-5">
         <h2 className="font-medium">Connection</h2>
         <p className="mt-1 text-sm text-muted-foreground">

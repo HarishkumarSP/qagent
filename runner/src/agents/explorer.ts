@@ -354,7 +354,13 @@ async function conclude(project: Project, requirements: ReadRequirement[], rec: 
   const out = await llmJson(Conclusion, CONCLUDE_SYSTEM, evidence, { emit, agent: AGENT, effort: "medium" });
 
   const names = new Map(out.screen_names.map((s) => [s.screen_id, s.name]));
-  for (const s of screens) s.title = names.get(s.id) ?? s.title;
+  // Journeys refer to screens by name, so names must be unique.
+  const used = new Set<string>();
+  for (const s of screens) {
+    const name = names.get(s.id) ?? s.title;
+    s.title = !used.has(name) ? name : !used.has(`${name} (${s.path})`) ? `${name} (${s.path})` : `${name} (${s.id})`;
+    used.add(s.title);
+  }
   const titles = new Map(screens.map((s) => [s.id, s.title]));
   const journeys: Journey[] = out.journeys
     .map((j) => ({ name: j.name, steps: j.screen_ids.flatMap((id) => titles.get(id) ?? []) }))
