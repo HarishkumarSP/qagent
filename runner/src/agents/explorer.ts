@@ -4,7 +4,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type Anthropic from "@anthropic-ai/sdk";
 import { chromium, type Locator, type Page, type Request, type Route } from "playwright";
 import { z } from "zod";
 import type { ApiCall, Form, Journey, Project, Screen } from "@qagent/shared";
@@ -49,7 +48,7 @@ const DESCRIPTIONS: Record<keyof typeof Inputs, string> = {
 };
 const TOOLS = (Object.keys(Inputs) as (keyof typeof Inputs)[]).filter((n) => n !== "upload" || FIXTURES.length > 0).map((name) => {
   const { $schema: _drop, ...schema } = z.toJSONSchema(Inputs[name]) as Record<string, unknown>;
-  return { name, description: DESCRIPTIONS[name], strict: true, input_schema: schema } as Anthropic.Beta.BetaTool;
+  return { name, description: DESCRIPTIONS[name], input_schema: schema };
 });
 
 // ---------- small helpers ----------

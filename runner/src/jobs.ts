@@ -58,7 +58,7 @@ export async function failStaleJobs() {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Never throws: errors are logged and the loop keeps polling. */
-export async function pollLoop(handle: (job: Job) => Promise<void>, shouldStop: () => boolean) {
+export async function pollLoop(handle: (job: Job) => Promise<void>, whenIdle: () => Promise<void>, shouldStop: () => boolean) {
   while (!shouldStop()) {
     try {
       const job = await claimNextJob();
@@ -66,6 +66,7 @@ export async function pollLoop(handle: (job: Job) => Promise<void>, shouldStop: 
         await handle(job);
         continue; // look for the next job immediately
       }
+      await whenIdle();
     } catch (e) {
       console.error(`[jobs] poll error: ${e instanceof Error ? e.message : String(e)}`);
     }

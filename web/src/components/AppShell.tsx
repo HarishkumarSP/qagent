@@ -1,11 +1,14 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Bot, FolderKanban, LogOut } from "lucide-react";
+import { Bot, FolderKanban, LogOut, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { sb } from "@/lib/supabase";
 import { EnvWarning } from "./EnvWarning";
 
-const nav = [{ to: "/projects", label: "Projects", icon: FolderKanban }];
+const nav = [
+  { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/ai-model", label: "AI model", icon: Sparkles },
+];
 
 export function AppShell() {
   const { session } = useAuth();

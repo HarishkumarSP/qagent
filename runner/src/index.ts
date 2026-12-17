@@ -1,8 +1,8 @@
 // QAgent runner: checks env, then polls `jobs` and runs agents until stopped (Ctrl+C).
 import { rootEnvPath } from "./env";
 
-const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "LLM_MODEL"];
-const OPTIONAL = ["ANTHROPIC_API_KEY", "TARGET_APP_LOG_PATH", "TARGET_FIXTURES_PATH", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
+const REQUIRED = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
+const OPTIONAL = ["ANTHROPIC_API_KEY", "LLM_MODEL", "TARGET_APP_LOG_PATH", "TARGET_FIXTURES_PATH", "JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_PROJECT_KEY", "JIRA_DRY_RUN", "GIT_COMMIT_ENABLED"];
 
 // Print variable NAMES only, never values.
 const isSet = (k: string) => Boolean(process.env[k]?.trim());
@@ -13,7 +13,6 @@ if (missing.length) {
   console.error(`[runner] required MISSING: ${missing.join(", ")}`);
   process.exit(1);
 }
-if (!isSet("ANTHROPIC_API_KEY")) console.warn("[runner] ANTHROPIC_API_KEY not set: preflight works, LLM agents will fail");
 
 // Keys must never show up in events, even inside an error message.
 const { registerSecret } = await import("./mask");
@@ -21,6 +20,7 @@ for (const k of ["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "JIRA_API_TOK
 
 const { failStaleJobs, pollLoop } = await import("./jobs");
 const { handleJob } = await import("./orchestrator");
+const { checkQueuedConfigs, requeueStaleChecks } = await import("./llm/config");
 
 let stopping = false;
 process.on("SIGINT", () => {
@@ -29,5 +29,6 @@ process.on("SIGINT", () => {
 });
 
 await failStaleJobs();
+await requeueStaleChecks();
 console.log("QAgent runner ready: polling jobs every 2 s");
-await pollLoop(handleJob, () => stopping);
+await pollLoop(handleJob, checkQueuedConfigs, () => stopping);

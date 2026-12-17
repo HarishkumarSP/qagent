@@ -33,7 +33,7 @@ target-app/  School Onboarding demo (node server.js, port 4000, logs/app.log)
 | web | vite, react, typescript, tailwindcss, shadcn/ui, @supabase/supabase-js, react-router-dom, @tanstack/react-query, reactflow (app map), recharts, sonner (toasts), prism-react-renderer or react-syntax-highlighter (code) |
 | runner | typescript, tsx, @supabase/supabase-js, @anthropic-ai/sdk, playwright, @playwright/test, zod, simple-git, dotenv, p-limit |
 | shared | zod |
-| LLM | `claude-sonnet-5-5` for everything by default (`LLM_MODEL` env). Optionally `claude-opus-5-5` for the Analyst only. Use the Claude API skill for SDK details: tool use, structured JSON, prompt caching on the system prompt and requirements. |
+| LLM | **Provider-neutral**: the user picks provider, model and key on the AI model page (`llm_configs` + Vault, migration 002). Agents only use `llmJson` / `llmToolLoop` from `runner/src/llm.ts`; provider code lives in `runner/src/llm/` (Claude SDK, or one OpenAI-compatible client for OpenAI, xAI, Groq, Gemini, OpenRouter and custom servers). With nothing selected: `ANTHROPIC_API_KEY` + `LLM_MODEL` (default `claude-sonnet-5-5`). For Claude code use the Claude API skill for SDK details: tool use, structured JSON, prompt caching on the system prompt and requirements. |
 
 ## 4. Environment (`.env`, never committed; keep `.env.example` up to date)
 ```
@@ -125,6 +125,7 @@ Planted: **duplicate student_id CSV → 500 + stack trace in logs/app.log** (bac
 | R6 Analyst | 🟡 | Rules verified: duplicate CSV → backend_defect, `BREAK_UI=1` → script_issue, app down → environment_issue. The LLM explanation has never run for real; without Claude the rules stand alone. |
 | R7 Reporter | 🟡 | Drafts, de-duplication, create and comment verified against a local Jira stand-in. Real Jira untested. |
 | Stop button | ✅ | Every tab shows the active job with **Stop**. The web app marks the job `failed` ("Stopped by the user"); `runner/src/stop.ts` sees it within 1.5 s and closes the browser, kills the Playwright process tree or aborts the LLM call. Verified for preflight, explore (hanging LLM stand-in) and run. |
+| AI model page | 🟡 | Choose provider, model and key at `/ai-model`. **Needs `supabase/migrations/002_llm_configs.sql` applied by hand**; without it the runner uses the `.env` key. Save and test is handled by the runner between jobs (`llm_configs.check_status`, not a `jobs` row, because it belongs to no project). Verified: SQL in a local Postgres with a stand-in Vault, a full exploration over a scripted OpenAI-style server, the page in a browser with mocked data, and that all provider addresses answer. No real model has been used yet. |
 | W2–W7 Result tabs | ✅ | App map, Scenarios, Scripts, Runs, Failures, Tickets, plus Overview stepper and KPIs. Verified in a browser with the sample project. Generate and Regenerate were checked only up to the queued job (R3/R4 missing). |
 
 The sample project's scenarios and tests are hand-written, so it does **not** satisfy §9.3 (5 generated scenarios).

@@ -290,3 +290,30 @@ export const PROJECT_STATUS_LABELS: Record<string, string> = {
   ready: "Ready",
   preflight_failed: "Connection failed",
 };
+
+// ---------- AI provider settings ----------
+export const LlmProvider = z.enum(["anthropic", "openai", "xai", "groq", "gemini", "openrouter", "custom"]);
+export type LlmProvider = z.infer<typeof LlmProvider>;
+export const LlmConfig = z.object({
+  provider: LlmProvider,
+  model: z.string(),
+  base_url: z.string().nullable(), // only for custom
+  has_key: z.boolean(), // the key itself is in Vault
+  is_active: z.boolean(),
+  models: z.array(z.string()),
+  check_status: z.enum(["idle", "queued", "running", "ok", "failed"]),
+  check_message: z.string().nullable(),
+  updated_at: ts,
+});
+export type LlmConfig = z.infer<typeof LlmConfig>;
+
+/** baseUrl: the provider's OpenAI-compatible API. Claude uses its own SDK; custom uses llm_configs.base_url. */
+export const LLM_PROVIDERS: Record<LlmProvider, { label: string; baseUrl: string | null; keysUrl: string | null }> = {
+  anthropic: { label: "Claude (Anthropic)", baseUrl: null, keysUrl: "https://platform.claude.com/settings/keys" },
+  openai: { label: "OpenAI", baseUrl: "https://api.openai.com/v1", keysUrl: "https://platform.openai.com/api-keys" },
+  xai: { label: "Grok (xAI)", baseUrl: "https://api.x.ai/v1", keysUrl: "https://console.x.ai" },
+  groq: { label: "Groq", baseUrl: "https://api.groq.com/openai/v1", keysUrl: "https://console.groq.com/keys" },
+  gemini: { label: "Gemini (Google)", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keysUrl: "https://aistudio.google.com/apikey" },
+  openrouter: { label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keysUrl: "https://openrouter.ai/keys" },
+  custom: { label: "Custom (OpenAI-compatible)", baseUrl: null, keysUrl: null },
+};

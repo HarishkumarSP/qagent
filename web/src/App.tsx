@@ -10,6 +10,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
 import { NewProjectPage } from "@/pages/NewProjectPage";
 import { ProjectPage } from "@/pages/ProjectPage";
+import { AiModelPage } from "@/pages/AiModelPage";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -28,6 +29,7 @@ export default function App() {
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/projects/new" element={<NewProjectPage />} />
                 <Route path="/projects/:id" element={<ProjectPage />} />
+                <Route path="/ai-model" element={<AiModelPage />} />
                 <Route path="*" element={<Navigate to="/projects" replace />} />
               </Route>
             </Route>

@@ -6,7 +6,8 @@ import { isActiveJob, useAppMap, useFailures, useRuns, useScenarios, useScripts,
 
 /** Turns errors the user can fix into an instruction. */
 export function friendlyError(error: string): string {
-  if (/credit balance is too low/i.test(error)) return "The Anthropic account has no credits, so the AI steps cannot run. Add credits in the Claude Console under Billing, then start again.";
+  if (/credit balance is too low|insufficient_quota|exceeded your current quota|insufficient credits/i.test(error))
+    return "The AI provider account has no credits or quota left. Add credits there, or choose another provider on the AI model page, then start again.";
   if (/not implemented yet/.test(error)) return "This step is not built yet.";
   if (/runner restarted/.test(error)) return "It was interrupted because the runner restarted. Please run it again.";
   return error;
