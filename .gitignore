@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+dist/
+target-app/logs/
+runner/generated-tests/**/test-results/
+runner/generated-tests/**/playwright-report/
+*.log
+*.tsbuildinfo
