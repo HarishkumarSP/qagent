@@ -7,6 +7,7 @@
     "dev:web": "pnpm --filter @qagent/web dev",
     "dev:runner": "pnpm --filter @qagent/runner dev",
     "typecheck": "pnpm -r --parallel run typecheck",
-    "target": "node target-app/server.js"
+    "target": "node target-app/server.js",
+    "db:check": "pnpm --filter @qagent/runner db:check"
   }
 }
