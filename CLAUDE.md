@@ -113,4 +113,4 @@ Planted: **duplicate student_id CSV → 500 + stack trace in logs/app.log** (bac
 ## 11. Progress
 | Task | Status | Notes |
 |---|---|---|
-| T0 Bootstrap | ☐ | |
+| T0 Bootstrap | ✅ | **pnpm** workspaces (not npm): web (Vite 8 + React 19 + Tailwind v4 + shadcn nova, dark shell), runner (tsx, env check), shared (zod schemas for all §5 tables). `pnpm typecheck` passes; Playwright chromium installed; web + runner read the root `.env`. |

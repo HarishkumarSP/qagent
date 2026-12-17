@@ -1,0 +1,12 @@
+{
+  "name": "qagent",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev:web": "pnpm --filter @qagent/web dev",
+    "dev:runner": "pnpm --filter @qagent/runner dev",
+    "typecheck": "pnpm -r --parallel run typecheck",
+    "target": "node target-app/server.js"
+  }
+}

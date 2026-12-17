@@ -1,0 +1,27 @@
+{
+  "name": "@qagent/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@playwright/test": "^1.66.0",
+    "@qagent/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.120.1",
+    "dotenv": "^18.0.10",
+    "p-limit": "^7.3.3",
+    "playwright": "^1.66.0",
+    "simple-git": "^4.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

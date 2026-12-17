@@ -1,0 +1,259 @@
+// Shared zod schemas + inferred types for QAgent (CLAUDE.md §5).
+// Web and runner both import from "@qagent/shared"; do not redefine these elsewhere.
+import { z } from "zod";
+
+// ---------- enums (string literals exactly as CLAUDE.md §5) ----------
+export const JobType = z.enum(["preflight", "explore", "plan", "generate", "run", "send_ticket"]);
+export const JobStatus = z.enum(["queued", "running", "done", "failed"]);
+export const EventLevel = z.enum(["info", "warn", "error", "success"]);
+export const ScenarioType = z.enum(["positive", "negative", "edge"]);
+export const ScenarioStatus = z.enum(["draft", "approved", "rejected"]);
+export const ScriptKind = z.enum(["ui", "api"]);
+export const ResultStatus = z.enum(["passed", "failed", "skipped"]);
+export const FailureCategory = z.enum([
+  "backend_defect",
+  "frontend_defect",
+  "script_issue",
+  "environment_issue",
+  "test_data_issue",
+]);
+export const TicketStatus = z.enum(["draft", "created", "commented"]);
+
+export type JobType = z.infer<typeof JobType>;
+export type JobStatus = z.infer<typeof JobStatus>;
+export type EventLevel = z.infer<typeof EventLevel>;
+export type ScenarioType = z.infer<typeof ScenarioType>;
+export type ScenarioStatus = z.infer<typeof ScenarioStatus>;
+export type ScriptKind = z.infer<typeof ScriptKind>;
+export type ResultStatus = z.infer<typeof ResultStatus>;
+export type FailureCategory = z.infer<typeof FailureCategory>;
+export type TicketStatus = z.infer<typeof TicketStatus>;
+
+const id = z.string().uuid();
+const ts = z.string(); // ISO timestamp as returned by Supabase
+const json = z.record(z.string(), z.unknown());
+
+// ---------- App map (stored in app_maps jsonb columns) ----------
+export const FormField = z.object({
+  label: z.string(),
+  type: z.string(),
+  required: z.boolean(),
+});
+export const Form = z.object({ fields: z.array(FormField) });
+export const Screen = z.object({
+  id: z.string(),
+  url: z.string(),
+  path: z.string(),
+  title: z.string(),
+  forms: z.array(Form),
+});
+export const Journey = z.object({
+  name: z.string(),
+  steps: z.array(z.string()),
+});
+export const ApiCall = z.object({
+  method: z.string(),
+  path: z.string(),
+  statuses: z.array(z.number().int()),
+  requestKeys: z.array(z.string()),
+  responseKeys: z.array(z.string()),
+});
+export const AppMap = z.object({
+  screens: z.array(Screen),
+  journeys: z.array(Journey),
+  apiCalls: z.array(ApiCall),
+});
+export type FormField = z.infer<typeof FormField>;
+export type Form = z.infer<typeof Form>;
+export type Screen = z.infer<typeof Screen>;
+export type Journey = z.infer<typeof Journey>;
+export type ApiCall = z.infer<typeof ApiCall>;
+export type AppMap = z.infer<typeof AppMap>;
+
+// ---------- tables ----------
+export const Project = z.object({
+  id,
+  name: z.string(),
+  slug: z.string(),
+  base_url: z.string().url(),
+  login_url: z.string().url(),
+  login_user: z.string(),
+  secret_id: id.nullable(), // Vault reference; never the password itself
+  requirements_md: z.string(),
+  allowed_paths: z.array(z.string()),
+  blocked_words: z.array(z.string()),
+  jira_auto_create: z.boolean(),
+  status: z.string(),
+  created_at: ts,
+});
+export type Project = z.infer<typeof Project>;
+
+export const Job = z.object({
+  id,
+  project_id: id,
+  type: JobType,
+  payload: json,
+  status: JobStatus,
+  error: z.string().nullable(),
+  created_at: ts,
+  started_at: ts.nullable(),
+  finished_at: ts.nullable(),
+});
+export type Job = z.infer<typeof Job>;
+
+export const AgentEvent = z.object({
+  id,
+  project_id: id,
+  job_id: id.nullable(),
+  agent: z.string(),
+  level: EventLevel,
+  message: z.string(),
+  data: json.nullable(),
+  created_at: ts,
+});
+export type AgentEvent = z.infer<typeof AgentEvent>;
+
+export const Requirement = z.object({
+  id,
+  project_id: id,
+  code: z.string(), // R1, R2, ...
+  title: z.string(),
+  expected_behaviour: z.string(),
+  found: z.boolean().nullable(),
+  notes: z.string().nullable(),
+});
+export type Requirement = z.infer<typeof Requirement>;
+
+// Row shape: jsonb columns use snake_case column names (api_calls).
+export const AppMapRow = z.object({
+  project_id: id,
+  screens: z.array(Screen),
+  journeys: z.array(Journey),
+  api_calls: z.array(ApiCall),
+  updated_at: ts,
+});
+export type AppMapRow = z.infer<typeof AppMapRow>;
+
+export const ScenarioStep = z.string();
+export const Scenario = z.object({
+  id,
+  project_id: id,
+  requirement_code: z.string(),
+  journey: z.string(),
+  type: ScenarioType,
+  title: z.string(),
+  steps: z.array(ScenarioStep),
+  expected: z.string(),
+  test_data: json,
+  status: ScenarioStatus,
+  review_comment: z.string().nullable(),
+});
+export type Scenario = z.infer<typeof Scenario>;
+
+export const Script = z.object({
+  id,
+  project_id: id,
+  scenario_id: id.nullable(),
+  kind: ScriptKind,
+  file_path: z.string(),
+  code: z.string(),
+  branch: z.string().nullable(),
+});
+export type Script = z.infer<typeof Script>;
+
+export const RunSummary = z.object({
+  passed: z.number().int(),
+  failed: z.number().int(),
+  total: z.number().int(),
+});
+export type RunSummary = z.infer<typeof RunSummary>;
+
+export const Run = z.object({
+  id,
+  project_id: id,
+  status: z.string(),
+  started_at: ts.nullable(),
+  finished_at: ts.nullable(),
+  summary: RunSummary.nullable(),
+});
+export type Run = z.infer<typeof Run>;
+
+export const Evidence = z.object({
+  screenshot: z.string().optional(),
+  video: z.string().optional(),
+  trace: z.string().optional(),
+  har: z.string().optional(),
+  console: z.string().optional(),
+}); // Storage paths: evidence/<run_id>/<result_id>/<file>
+export type Evidence = z.infer<typeof Evidence>;
+
+export const Result = z.object({
+  id,
+  run_id: id,
+  scenario_id: id.nullable(),
+  kind: ScriptKind,
+  status: ResultStatus,
+  duration_ms: z.number().int().nullable(),
+  error_message: z.string().nullable(),
+  correlation_id: z.string().nullable(),
+  evidence: Evidence,
+});
+export type Result = z.infer<typeof Result>;
+
+export const Failure = z.object({
+  id,
+  result_id: id,
+  run_id: id,
+  scenario_id: id.nullable(),
+  category: FailureCategory,
+  explanation: z.string(),
+  confidence: z.number().min(0).max(1),
+  evidence_quotes: z.array(z.string()),
+  needs_review: z.boolean(),
+});
+export type Failure = z.infer<typeof Failure>;
+
+export const TicketPayload = z.object({
+  title: z.string(),
+  steps: z.array(z.string()),
+  expected: z.string(),
+  actual: z.string(),
+  root_cause: z.string(),
+  severity: z.enum(["low", "medium", "high", "critical"]),
+  evidence_links: z.array(z.string()),
+  log_excerpt: z.string(),
+});
+export type TicketPayload = z.infer<typeof TicketPayload>;
+
+export const Ticket = z.object({
+  id,
+  failure_id: id,
+  fingerprint: z.string(),
+  jira_key: z.string().nullable(),
+  status: TicketStatus,
+  payload: TicketPayload,
+});
+export type Ticket = z.infer<typeof Ticket>;
+
+// ---------- LLM outputs ----------
+// What the Planner LLM returns per scenario (no ids/status; the runner adds those).
+export const ScenarioDraft = z.object({
+  requirement_code: z.string(),
+  journey: z.string(),
+  type: ScenarioType,
+  title: z.string(),
+  steps: z.array(z.string()).min(1),
+  expected: z.string(),
+  test_data: json.default({}),
+});
+export type ScenarioDraft = z.infer<typeof ScenarioDraft>;
+export const ScenarioDraftList = z.object({ scenarios: z.array(ScenarioDraft) });
+export type ScenarioDraftList = z.infer<typeof ScenarioDraftList>;
+
+export const AnalystVerdict = z.object({
+  category: FailureCategory,
+  explanation: z.string(),
+  confidence: z.number().min(0).max(1),
+  evidence_quotes: z.array(z.string()),
+});
+export type AnalystVerdict = z.infer<typeof AnalystVerdict>;

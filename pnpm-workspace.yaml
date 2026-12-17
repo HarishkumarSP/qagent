@@ -1,0 +1,7 @@
+packages:
+  - web
+  - runner
+  - shared
+
+allowBuilds:
+  esbuild: true
