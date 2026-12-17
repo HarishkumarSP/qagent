@@ -7,17 +7,17 @@ export const jiraDryRun = () => process.env.JIRA_DRY_RUN?.trim().toLowerCase() !
 const site = () => requireEnv("JIRA_BASE_URL").replace(/\/+$/, "");
 export const browseUrl = (key: string) => `${site()}/browse/${key}`;
 
-async function jira<T>(path: string, body: { json: unknown } | { form: FormData }): Promise<T> {
+async function jira<T>(path: string, body?: { json: unknown } | { form: FormData }): Promise<T> {
   const headers: Record<string, string> = {
     Authorization: `Basic ${Buffer.from(`${requireEnv("JIRA_EMAIL")}:${requireEnv("JIRA_API_TOKEN")}`).toString("base64")}`,
     Accept: "application/json",
   };
-  if ("json" in body) headers["Content-Type"] = "application/json";
-  else headers["X-Atlassian-Token"] = "no-check"; // required for attachments
+  if (body && "json" in body) headers["Content-Type"] = "application/json";
+  else if (body) headers["X-Atlassian-Token"] = "no-check"; // required for attachments
   const res = await fetch(`${site()}/rest/api/3${path}`, {
-    method: "POST",
+    method: body ? "POST" : "GET",
     headers,
-    body: "json" in body ? JSON.stringify(body.json) : body.form,
+    body: body && ("json" in body ? JSON.stringify(body.json) : body.form),
     signal: AbortSignal.timeout(30_000),
   });
   const text = await res.text();
@@ -43,15 +43,35 @@ export async function findOpenIssue(label: string): Promise<string | null> {
   return r.issues[0]?.key ?? null;
 }
 
-export async function createIssue(summary: string, labels: string[], content: Node[]): Promise<string> {
+interface IssueType {
+  id: string;
+  name: string;
+  subtask: boolean;
+  hierarchyLevel?: number; // 0 = standard issue, 1 = epic
+}
+
+/** Not every project has a Bug type: use the closest one it offers. */
+export async function pickIssueType(): Promise<IssueType> {
+  const project = requireEnv("JIRA_PROJECT_KEY");
+  const { issueTypes } = await jira<{ issueTypes: IssueType[] }>(`/issue/createmeta/${encodeURIComponent(project)}/issuetypes`);
+  const usable = issueTypes.filter((t) => !t.subtask && (t.hierarchyLevel ?? 0) === 0);
+  const named = (name: string) => usable.find((t) => t.name.toLowerCase() === name);
+  const type = named("bug") ?? named("defect") ?? named("task") ?? usable[0];
+  if (!type) throw new Error(`Jira project ${project} has no issue type that can be created with this account`);
+  return type;
+}
+
+export async function createIssue(summary: string, labels: string[], content: Node[]): Promise<{ key: string; type: string }> {
+  const type = await pickIssueType();
   const fields = {
     project: { key: requireEnv("JIRA_PROJECT_KEY") },
-    issuetype: { name: "Bug" },
+    issuetype: { id: type.id },
     summary: summary.replace(/\s+/g, " ").slice(0, 250),
     labels,
     description: doc(content),
   };
-  return (await jira<{ key: string }>("/issue", { json: { fields } })).key;
+  const { key } = await jira<{ key: string }>("/issue", { json: { fields } });
+  return { key, type: type.name };
 }
 
 export const addComment = (key: string, content: Node[]) => jira(`/issue/${key}/comment`, { json: { body: doc(content) } });

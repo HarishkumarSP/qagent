@@ -122,7 +122,7 @@ async function send(ticketId: string, runId: string, emit: Emit) {
     return;
   }
 
-  const key = await createIssue(p.title, ["qagent", label], [
+  const { key, type } = await createIssue(p.title, ["qagent", label], [
     heading("Steps to reproduce"), ordered(p.steps),
     heading("Expected"), para(p.expected),
     heading("Actual"), para(p.actual),
@@ -132,7 +132,7 @@ async function send(ticketId: string, runId: string, emit: Emit) {
   ]);
   // Save the key first: a failed attachment must not lead to a second issue.
   await save(t.id, { status: "created", jira_key: key, payload: { ...p, jira_url: browseUrl(key), dry_run: false } });
-  await emit(AGENT, "success", `Created ${key}`);
+  await emit(AGENT, "success", `Created ${key} (${type})`);
   for (const path of p.evidence_links) {
     const { data: file } = await db.storage.from("evidence").download(path);
     if (file) await attach(key, path.split("/").pop()!, file).catch((e: Error) => emit(AGENT, "warn", `Attachment failed: ${e.message}`));
