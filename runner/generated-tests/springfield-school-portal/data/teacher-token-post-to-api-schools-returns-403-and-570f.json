@@ -1,0 +1,7 @@
+{
+  "schoolName": "Hawthorn School QA-66104",
+  "city": "Westbury",
+  "csvName": "S1_valid_students.csv",
+  "csv": "studentId,name,grade\nST001,Asha Rao,5\nST002,Ben Carter,6\nST003,Chitra Iyer,5\nST004,Dev Patel,7\nST005,Eva Lopez,6\n",
+  "error": "Access denied: administrators only"
+}

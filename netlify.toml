@@ -1,0 +1,16 @@
+# Netlify hosts only the web app. The runner needs a real browser, so it runs on your own machine.
+[build]
+  base = "/"
+  command = "pnpm --filter @qagent/web build"
+  publish = "web/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # These two are public by design (they ship in the browser bundle), so the secret scan may skip them.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY"
+
+# React Router handles the pages, so every path serves index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

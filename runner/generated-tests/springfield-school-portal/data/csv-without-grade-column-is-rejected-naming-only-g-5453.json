@@ -1,0 +1,8 @@
+{
+  "schoolName": "Maple Ridge School QA",
+  "city": "Lakeview",
+  "csvFileName": "S3_missing_grade_column.csv",
+  "csvContent": "studentId,name\nST101,Farah Khan\nST102,George Mills\nST103,Hana Sato\n",
+  "missingMessage": "Missing required column(s): grade",
+  "summaryMessage": "Please fix the highlighted fields. Nothing was saved."
+}

@@ -1,0 +1,8 @@
+{
+  "schoolName": "Cedar Grove School QA-27365",
+  "city": "Fairview",
+  "csvName": "reordered_extra_column.csv",
+  "csvContent": "grade,section,name,studentId\n4,A,Ivan Petrov,ST201\n5,B,Julia Chen,ST202\n6,A,Kofi Mensah,ST203",
+  "expectedMessage": "School created. 3 student(s) imported.",
+  "imported": 3
+}

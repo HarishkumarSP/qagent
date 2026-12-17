@@ -1,0 +1,8 @@
+{
+  "schoolName": "Greenfield Academy QA",
+  "city": "Springfield",
+  "csvName": "S1_valid_students.csv",
+  "csv": "studentId,name,grade\nST001,Asha Rao,5\nST002,Ben Carter,6\nST003,Chitra Iyer,5\nST004,Dev Patel,7\nST005,Eva Lopez,6\n",
+  "successText": "School created. 5 student(s) imported.",
+  "duplicateText": "A school with this name already exists"
+}

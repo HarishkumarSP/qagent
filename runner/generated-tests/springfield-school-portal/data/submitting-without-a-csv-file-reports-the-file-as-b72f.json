@@ -1,0 +1,6 @@
+{
+  "schoolName": "Nofile Primary QA",
+  "city": "Riverton",
+  "fileError": "A students CSV file is required",
+  "resultMessage": "Please fix the highlighted fields. Nothing was saved."
+}

@@ -1,0 +1,18 @@
+{
+  "schoolName": "Willow Bank School QA-85120",
+  "city": "Oakdale",
+  "csvFileName": "blank_fields_students.csv",
+  "csvContent": "studentId,name,grade\nST301,Lena Fischer,3\n,Marco Rossi,4\nST303,,5\nST304,Nadia Ali,6",
+  "expectedImported": 2,
+  "expectedMessage": "School created. 2 student(s) imported.",
+  "storedIds": [
+    "ST301",
+    "ST304"
+  ],
+  "skippedIds": [
+    "ST303"
+  ],
+  "skippedNames": [
+    "Marco Rossi"
+  ]
+}

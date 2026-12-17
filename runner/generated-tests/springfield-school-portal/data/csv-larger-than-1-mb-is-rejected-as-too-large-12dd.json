@@ -1,0 +1,9 @@
+{
+  "schoolName": "Oakhurst School QA-14726",
+  "city": "Milford",
+  "fileName": "S5_too_large_over_1MB.csv",
+  "header": "studentId,name,grade",
+  "rowCount": 60000,
+  "expectedMessage": "File too large. Maximum size is 1 MB.",
+  "summaryMessage": "Please fix the highlighted fields. Nothing was saved."
+}

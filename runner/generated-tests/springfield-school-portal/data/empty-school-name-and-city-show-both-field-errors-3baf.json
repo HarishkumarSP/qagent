@@ -1,0 +1,11 @@
+{
+  "schoolName": "",
+  "city": "",
+  "csvFileName": "S1_valid_students.csv",
+  "csvContent": "studentId,name,grade\nST001,Asha Rao,5\nST002,Ben Carter,6\nST003,Chitra Iyer,5\nST004,Dev Patel,7\nST005,Eva Lopez,6\n",
+  "messages": {
+    "schoolName": "School name is required",
+    "city": "City is required",
+    "summary": "Please fix the highlighted fields. Nothing was saved."
+  }
+}

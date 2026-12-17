@@ -1,0 +1,6 @@
+{
+  "onboardingPath": "/onboarding",
+  "dashboardPath": "/dashboard",
+  "expectedStatus": 403,
+  "deniedHeading": "Access denied"
+}

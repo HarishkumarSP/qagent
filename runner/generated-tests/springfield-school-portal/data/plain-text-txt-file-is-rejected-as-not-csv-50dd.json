@@ -1,0 +1,8 @@
+{
+  "schoolName": "Pinecrest School QA",
+  "city": "Brookfield",
+  "fileName": "S5_not_a_csv.txt",
+  "fileContent": "This is a plain text file, not a CSV.\nIt should be rejected by the onboarding form.",
+  "errorMessage": "Only .csv files are accepted",
+  "summaryMessage": "Please fix the highlighted fields. Nothing was saved."
+}

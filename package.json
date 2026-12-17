@@ -2,6 +2,7 @@
   "name": "qagent",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "pnpm@11.9.0",
   "scripts": {
     "dev:web": "pnpm --filter @qagent/web dev",
     "dev:runner": "pnpm --filter @qagent/runner dev",

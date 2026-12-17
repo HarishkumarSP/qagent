@@ -1,0 +1,35 @@
+{
+  "schoolName": "Greenfield Academy QA",
+  "city": "Springfield",
+  "csvFileName": "S1_valid_students.csv",
+  "csvContent": "studentId,name,grade\nST001,Asha Rao,5\nST002,Ben Carter,6\nST003,Chitra Iyer,5\nST004,Dev Patel,7\nST005,Eva Lopez,6\n",
+  "successMessage": "School created. 5 student(s) imported.",
+  "imported": 5,
+  "students": [
+    {
+      "studentId": "ST001",
+      "name": "Asha Rao",
+      "grade": "5"
+    },
+    {
+      "studentId": "ST002",
+      "name": "Ben Carter",
+      "grade": "6"
+    },
+    {
+      "studentId": "ST003",
+      "name": "Chitra Iyer",
+      "grade": "5"
+    },
+    {
+      "studentId": "ST004",
+      "name": "Dev Patel",
+      "grade": "7"
+    },
+    {
+      "studentId": "ST005",
+      "name": "Eva Lopez",
+      "grade": "6"
+    }
+  ]
+}

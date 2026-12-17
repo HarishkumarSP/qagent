@@ -1,0 +1,15 @@
+{
+  "schoolName": "Birchwood Academy QA",
+  "city": "Hillsdale",
+  "csvName": "S4_duplicate_student_ids.csv",
+  "csv": "studentId,name,grade\nST001,Asha Rao,5\nST002,Ben Carter,6\nST001,Asha Rao,5\nST003,Chitra Iyer,5\n",
+  "imported": 3,
+  "duplicates": [
+    "ST001"
+  ],
+  "studentIds": [
+    "ST001",
+    "ST002",
+    "ST003"
+  ]
+}
