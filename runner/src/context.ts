@@ -1,5 +1,5 @@
 // What the planner and the generator tell the model about the app. Everything comes from saved data.
-import { AppMap, Requirement, type Project } from "@qagent/shared";
+import { AppMap, hasLogin, Requirement, type Project } from "@qagent/shared";
 import { db } from "./db";
 import { maskSecrets } from "./mask";
 import { getProjectPassword } from "./secrets";
@@ -12,7 +12,7 @@ export function requirementsText(project: Project): string {
 }
 
 export async function loadExploration(project: Project): Promise<{ map: AppMap; mapVersion: string; requirements: Requirement[] }> {
-  await getProjectPassword(project.id); // registers the password, so it is masked in the document
+  if (hasLogin(project)) await getProjectPassword(project.id); // registers the password, so it is masked in the document
   const { data: row, error } = await db.from("app_maps").select("*").eq("project_id", project.id).maybeSingle();
   if (error) throw new Error(`load app map: ${error.message}`);
   if (!row) throw new Error("There is no app map yet. Run the exploration first");
@@ -23,8 +23,9 @@ export async function loadExploration(project: Project): Promise<{ map: AppMap; 
 
 export function describeApp(project: Project, map: AppMap, requirements: Requirement[]): string {
   return [
+    hasLogin(project) ? "" : "<login>None. The app is a public website: every test runs without signing in, and there is no test user.</login>",
     `<requirements_document>\n${requirementsText(project)}\n</requirements_document>`,
     `<requirements>\n${JSON.stringify(requirements.map(({ code, title, expected_behaviour, found, notes }) => ({ code, title, expected_behaviour, seen_while_exploring: found, exploration_notes: notes })), null, 1)}\n</requirements>`,
     `<app_map>\n${JSON.stringify(map, null, 1)}\n</app_map>`,
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
 }

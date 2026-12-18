@@ -3,6 +3,12 @@ import type { Locator, Page } from "playwright";
 import type { Project } from "@qagent/shared";
 import { maskString } from "./mask";
 
+/**
+ * How agents open a page. Public sites keep loading trackers and widgets long after the page is usable
+ * (edenred.ae: HTML ready after ~20 s, "load" after ~40 s), so wait for the HTML only, with a generous limit.
+ */
+export const OPEN_PAGE = { waitUntil: "domcontentloaded", timeout: 60_000 } as const;
+
 export type LoginResult = { ok: true; landedOn: string } | { ok: false; reason: string };
 
 /** Fills and submits the login form on the page that is already open at login_url. */

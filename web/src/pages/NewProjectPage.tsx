@@ -17,6 +17,7 @@ type Errors = Partial<Record<keyof Form, string>>;
 const initial: Form = {
   name: "",
   base_url: "",
+  needs_login: true,
   login_url: "",
   login_user: "",
   password: "",
@@ -89,30 +90,51 @@ export function NewProjectPage() {
           <Field id="name" label="Project name" error={errors.name}>
             <Input id="name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="School Onboarding" />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="base_url" label="Base URL" error={errors.base_url}>
-              <Input id="base_url" value={form.base_url} onChange={(e) => onBaseUrlChange(e.target.value)} placeholder="http://localhost:4000" />
-            </Field>
-            <Field id="login_url" label="Login URL" error={errors.login_url}>
-              <Input id="login_url" value={form.login_url} onChange={(e) => set("login_url", e.target.value)} placeholder="http://localhost:4000/login" />
-            </Field>
-          </div>
+          <Field id="base_url" label="Base URL" error={errors.base_url}>
+            <Input id="base_url" value={form.base_url} onChange={(e) => onBaseUrlChange(e.target.value)} placeholder="http://localhost:4000" />
+          </Field>
         </Section>
 
-        <Section title="Test login" hint="The password is stored encrypted in Vault. It is never shown again or logged.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="login_user" label="Test username" error={errors.login_user}>
-              <Input id="login_user" autoComplete="off" value={form.login_user} onChange={(e) => set("login_user", e.target.value)} placeholder="admin@school.test" />
-            </Field>
-            <Field id="password" label="Test password" error={errors.password}>
-              <Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} />
-            </Field>
+        <Section title="Test login">
+          <div className="flex items-center justify-between rounded-lg border border-border p-4">
+            <div>
+              <Label htmlFor="needs_login">The app needs a login</Label>
+              <p className="mt-1 text-xs text-muted-foreground">Turn off for a public website. QAgent then tests it without signing in.</p>
+            </div>
+            <Switch id="needs_login" checked={form.needs_login} onCheckedChange={(v) => set("needs_login", v)} />
           </div>
+          {form.needs_login && (
+            <>
+              <Field id="login_url" label="Login URL" error={errors.login_url}>
+                <Input id="login_url" value={form.login_url} onChange={(e) => set("login_url", e.target.value)} placeholder="http://localhost:4000/login" />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="login_user" label="Test username" error={errors.login_user}>
+                  <Input id="login_user" autoComplete="off" value={form.login_user} onChange={(e) => set("login_user", e.target.value)} placeholder="admin@school.test" />
+                </Field>
+                <Field id="password" label="Test password" hint="Stored encrypted in Vault. Never shown again or logged." error={errors.password}>
+                  <Input id="password" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set("password", e.target.value)} />
+                </Field>
+              </div>
+            </>
+          )}
         </Section>
 
-        <Section title="Requirements">
-          <Field id="requirements_md" label="Requirements (Markdown)" error={errors.requirements_md}>
-            <Textarea id="requirements_md" rows={10} className="font-mono text-xs" value={form.requirements_md} onChange={(e) => set("requirements_md", e.target.value)} placeholder={"R1. An admin can sign in…\nR2. …"} />
+        <Section title="What to test">
+          <Field
+            id="requirements_md"
+            label="Requirements or instructions"
+            hint="A numbered requirements list, or plain instructions such as the example. Both work."
+            error={errors.requirements_md}
+          >
+            <Textarea
+              id="requirements_md"
+              rows={10}
+              className="font-mono text-xs"
+              value={form.requirements_md}
+              onChange={(e) => set("requirements_md", e.target.value)}
+              placeholder={"R1. An admin can sign in…\nR2. …\n\nor\n\nTest the search: search for \"laptop\" and check that results appear.\nCheck that the contact form rejects an email without @."}
+            />
           </Field>
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
             <Upload className="size-4" /> Upload .md or .txt

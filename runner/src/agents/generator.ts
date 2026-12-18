@@ -12,9 +12,9 @@ import type { Emit } from "../events";
 import { commitToBranch } from "../git";
 import { isAllowed } from "../guard";
 import { llmJson } from "../llm";
-import { submitLogin } from "../login";
+import { OPEN_PAGE, submitLogin } from "../login";
 import { maskString } from "../mask";
-import { getProjectPassword } from "../secrets";
+import { loginPassword } from "../secrets";
 import { onStop } from "../stop";
 import { projectDir, readableFile, writeWorkspace } from "../workspace";
 import { joinErrors, runPlaywright, specsOf } from "./executor";
@@ -64,7 +64,7 @@ For the scenario you are given, return:
 Rules:
 - Exactly one test() per file. Its title is the scenario title.
 - Import only: { test, expect, unique, asFile, SIGNED_OUT, SECOND_USER, hasSecondUser } from '../../fixtures', page objects from '../../pages/<name>.page', and data from '../../data/<DATA_FILE>.json'.
-- page and api are already signed in as the main test user. api(method, path, body?, { multipart }?) returns { status, body, ms } and never throws on an error status.
+- page and api are already signed in as the main test user (on an app without a login they are simply not signed in; never use SIGNED_OUT or SECOND_USER there). api(method, path, body?, { multipart }?) returns { status, body, ms } and never throws on an error status.
 - File upload: asFile(name, content) works for setInputFiles() and as a multipart value: api('POST', '/api/items', undefined, { multipart: { title: 'x', picture: asFile('a.csv', text) } }). Make big files with 'x'.repeat(n). A multipart request must use the field names from the document.
 - Signed-out checks: test.use({ storageState: SIGNED_OUT }) at the top of the file.
 - Checks as another user with fewer rights: test.skip(!hasSecondUser, 'needs TEST_SECOND_USER') and test.use({ storageState: SECOND_USER }) at the top. Never write a user's password.
@@ -150,8 +150,7 @@ const insert = (project: Project, files: File[]) => rows(db.from("scripts").inse
 
 // ---------- what the screens look like now ----------
 async function captureScreens(project: Project, map: AppMap, emit: Emit): Promise<string> {
-  const password = await getProjectPassword(project.id);
-  if (!password) throw new Error("No password stored for this project");
+  const password = await loginPassword(project); // null: public site
   await emit(AGENT, "info", "Opening the known screens to read their current labels (no AI)");
   const browser = await chromium.launch();
   onStop(() => browser.close().catch(() => {}));
@@ -164,12 +163,14 @@ async function captureScreens(project: Project, map: AppMap, emit: Emit): Promis
       shots.push(`<snapshot screen="${name}">\n${maskString(tree).slice(0, SNAPSHOT_CHARS)}\n</snapshot>`);
       for (const href of await page.getByRole("link").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))) links.add(href);
     };
-    await page.goto(project.login_url, { timeout: 15_000 });
-    await take(new URL(page.url()).pathname);
-    const login = await submitLogin(page, project, password);
-    if (!login.ok) throw new Error(login.reason);
-
-    const loginPath = new URL(project.login_url).pathname;
+    let loginPath: string | null = null;
+    if (password) {
+      await page.goto(project.login_url, OPEN_PAGE);
+      await take(new URL(page.url()).pathname);
+      const login = await submitLogin(page, project, password);
+      if (!login.ok) throw new Error(login.reason);
+      loginPath = new URL(project.login_url).pathname;
+    }
     const paths = [...new Set(map.screens.map((s) => s.path))].filter((p) => p !== loginPath);
     // Screens of one record (/items/:id) come last: their address is found in the links of the others.
     for (const p of paths.sort((a, b) => Number(a.includes(":id")) - Number(b.includes(":id")))) {
@@ -177,7 +178,7 @@ async function captureScreens(project: Project, map: AppMap, emit: Emit): Promis
       const url = p.includes(":id") ? [...links].find((l) => URL.canParse(l) && new URL(l).origin === new URL(project.base_url).origin && pattern.test(new URL(l).pathname)) : new URL(p, project.base_url).href;
       if (!url || !isAllowed(url, null, project).ok) continue;
       try {
-        await page.goto(url, { timeout: 15_000 });
+        await page.goto(url, OPEN_PAGE);
         await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
         await take(p);
       } catch (e) {
@@ -263,7 +264,7 @@ function isJsonObject(text: string): boolean {
 
 /** Runs the new tests once. Only mistakes of the test code come back; a wrong answer of the app is a finding and is kept. */
 async function tryOut(project: Project, dir: string, tests: File[], emit: Emit): Promise<string[]> {
-  const password = (await getProjectPassword(project.id))!;
+  const password = await loginPassword(project);
   const report = await runPlaywright(dir, project, password, async () => {}, tests.map((t) => t.file_path));
   const specs = report.suites.flatMap(specsOf);
   if (!specs.length) {

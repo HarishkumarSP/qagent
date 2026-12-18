@@ -180,7 +180,8 @@ ${[['name', 'School name', 'text'], ['code', 'School code', 'text'], ['email', '
 <div id="msg" role="alert"></div></form>
 <script>
 f.onsubmit=async e=>{e.preventDefault();document.querySelectorAll('.field-error').forEach(p=>p.textContent='');msg.className='';msg.textContent='';
-const body={name:name.value,code:code.value,email:email.value,city:city.value};
+const v=id=>document.getElementById(id).value;
+const body={name:v('name'),code:v('code'),email:v('email'),city:v('city')};
 const r=await fetch('/api/schools',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();
 if(r.status===201){location.href='/schools/'+j.id+'?created=1';return}
 if(j.errors){for(const k in j.errors){document.getElementById(k+'-error').textContent=j.errors[k]}}

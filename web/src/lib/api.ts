@@ -91,10 +91,11 @@ export function useCreateProject() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: NewProjectInput) => {
-      // 1. password -> Vault. Only the secret's uuid comes back.
-      const secretId = unwrap(await sb().rpc("create_project_secret", { secret: input.password })) as string;
-      // 2. project row (no password column exists)
-      const { password: _omit, ...fields } = input;
+      // 1. password -> Vault. Only the secret's uuid comes back. A public site has no password.
+      const secretId = input.needs_login ? (unwrap(await sb().rpc("create_project_secret", { secret: input.password })) as string) : null;
+      // 2. project row (no password column exists). An empty login URL means "no login".
+      const { password: _omit, needs_login, ...rest } = input;
+      const fields = needs_login ? rest : { ...rest, login_url: "", login_user: "" };
       const base = slugify(input.name);
       for (let attempt = 0; attempt < 3; attempt++) {
         const slug = attempt === 0 ? base : `${base}-${Math.random().toString(36).slice(2, 6)}`;

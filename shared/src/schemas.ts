@@ -77,7 +77,7 @@ export const Project = z.object({
   name: z.string(),
   slug: z.string(),
   base_url: z.string().url(),
-  login_url: z.string().url(),
+  login_url: z.string(), // "" = the site needs no login
   login_user: z.string(),
   secret_id: id.nullable(), // Vault reference; never the password itself
   requirements_md: z.string(),
@@ -88,6 +88,9 @@ export const Project = z.object({
   created_at: ts,
 });
 export type Project = z.infer<typeof Project>;
+
+/** A project without a login URL tests a public site: no sign-in anywhere. */
+export const hasLogin = (p: Pick<Project, "login_url">) => p.login_url.trim().length > 0;
 
 export const Job = z.object({
   id,
@@ -270,17 +273,26 @@ const httpUrl = z
   .refine((u) => /^https?:\/\//i.test(u), "URL must start with http:// or https://");
 
 /** "New project" form (US-01). The password goes ONLY to rpc create_project_secret, never to a table. */
-export const NewProjectInput = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
-  base_url: httpUrl,
-  login_url: httpUrl,
-  login_user: z.string().trim().min(1, "Test username is required"),
-  password: z.string().min(1, "Test password is required"),
-  requirements_md: z.string().trim().min(10, "Paste or upload the requirements (at least a few lines)"),
-  allowed_paths: z.array(z.string().trim().regex(/^\//, "Paths must start with /")),
-  blocked_words: z.array(z.string().trim().min(1)),
-  jira_auto_create: z.boolean(),
-});
+export const NewProjectInput = z
+  .object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+    base_url: httpUrl,
+    needs_login: z.boolean(),
+    login_url: z.string().trim(),
+    login_user: z.string().trim(),
+    password: z.string(),
+    requirements_md: z.string().trim().min(10, "Write what to test, or paste the requirements (at least a few words)"),
+    allowed_paths: z.array(z.string().trim().regex(/^\//, "Paths must start with /")),
+    blocked_words: z.array(z.string().trim().min(1)),
+    jira_auto_create: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.needs_login) return; // public site: the login fields are ignored
+    const url = httpUrl.safeParse(v.login_url);
+    if (!url.success) ctx.addIssue({ code: "custom", path: ["login_url"], message: url.error.issues[0].message });
+    if (!v.login_user) ctx.addIssue({ code: "custom", path: ["login_user"], message: "Test username is required" });
+    if (!v.password) ctx.addIssue({ code: "custom", path: ["password"], message: "Test password is required" });
+  });
 export type NewProjectInput = z.infer<typeof NewProjectInput>;
 
 /** Project statuses written by the runner (projects.status is free text in the DB). */

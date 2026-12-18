@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, Loader2, Send, Ticket as TicketIcon } from "lucide-react";
+import { ClipboardCopy, ExternalLink, Loader2, Send, Ticket as TicketIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Job } from "@qagent/shared";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { CategoryBadge, Pill } from "@/components/Pills";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/States";
 import { isActiveJob, signedUrl, useQueueJob, useTickets } from "@/lib/data";
 import { cn } from "@/lib/utils";
+import { qaSummary } from "@/lib/qa-summary";
 
 export function TicketsTab({ projectId, jobs }: { projectId: string; jobs?: Job[] }) {
   const { data: tickets, isLoading, error, refetch } = useTickets(projectId);
@@ -42,6 +43,16 @@ export function TicketsTab({ projectId, jobs }: { projectId: string; jobs?: Job[
       toast.error(e instanceof Error ? e.message : "Could not queue the ticket");
     }
   }
+  async function copyForQa() {
+    try {
+      // Evidence is private: the copied links are signed for 7 days, so the reader needs no QAgent login.
+      const links = await Promise.all(p.evidence_links.map(async (path) => ({ name: path.split("/").pop() ?? path, url: await signedUrl(path, false, 7 * 24 * 3600) })));
+      await navigator.clipboard.writeText(qaSummary(t, links));
+      toast.success("Copied: paste it in chat, email or your bug tracker");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not copy");
+    }
+  }
   const openFile = (path: string) => signedUrl(path).then((u) => void window.open(u, "_blank", "noopener"), (e: Error) => void toast.error(e.message));
 
   return (
@@ -60,6 +71,9 @@ export function TicketsTab({ projectId, jobs }: { projectId: string; jobs?: Job[
             <h2 className="font-medium">{p.title}</h2>
             <div className="flex flex-wrap gap-2"><Pill value={p.severity} /><CategoryBadge value={t.failures.category} />{p.dry_run && <Badge variant="outline">Dry run</Badge>}</div>
           </div>
+          <Button variant="outline" onClick={copyForQa} title="Copy a plain summary: what is wrong, why, how to reproduce, what to do next">
+            <ClipboardCopy className="size-4" /> Copy for QA
+          </Button>
           {p.jira_url && <Button variant="outline" asChild><a href={p.jira_url} target="_blank" rel="noreferrer"><ExternalLink className="size-4" /> {t.jira_key}</a></Button>}
           {t.status === "draft" && (
             <Button onClick={send} disabled={sending || queue.isPending}>{sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {sending ? "Sending…" : "Approve & send"}</Button>

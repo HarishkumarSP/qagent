@@ -119,8 +119,8 @@ export function useQueueJob(projectId: string) {
 }
 
 /** Evidence files are private: each one is opened through a short-lived signed URL. */
-export async function signedUrl(path: string, download = false): Promise<string> {
-  const { data, error } = await sb().storage.from("evidence").createSignedUrl(path, 3600, { download });
+export async function signedUrl(path: string, download = false, seconds = 3600): Promise<string> {
+  const { data, error } = await sb().storage.from("evidence").createSignedUrl(path, seconds, { download });
   if (error) throw new Error(error.message);
   return data.signedUrl;
 }

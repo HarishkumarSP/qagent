@@ -3,6 +3,7 @@ import { Highlight, themes } from "prism-react-renderer";
 import { Copy, FileCode2, GitBranch, Loader2, Play } from "lucide-react";
 import { toast } from "sonner";
 import type { Job, Project, Script } from "@qagent/shared";
+import { hasLogin } from "@qagent/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/Panel";
@@ -33,7 +34,8 @@ export function ScriptsTab({ project, jobs, onRun }: { project: Project; jobs?: 
   const pair = selected.scenario_id ? scripts.filter((s) => s.scenario_id === selected.scenario_id) : [selected];
   const branch = scripts.find((s) => s.branch)?.branch;
   const running = jobs?.some((j) => j.type === "run" && isActiveJob(j)) ?? false;
-  const command = `cd runner/generated-tests/${project.slug}\n$env:BASE_URL='${project.base_url}'; $env:LOGIN_URL='${project.login_url}'; $env:TEST_USER='${project.login_user}'; $env:TEST_PASSWORD='<test password>'\nnpx playwright test`;
+  const login = hasLogin(project) ? `; $env:LOGIN_URL='${project.login_url}'; $env:TEST_USER='${project.login_user}'; $env:TEST_PASSWORD='<test password>'` : "";
+  const command = `cd runner/generated-tests/${project.slug}\n$env:BASE_URL='${project.base_url}'${login}\nnpx playwright test`;
 
   async function run() {
     try {

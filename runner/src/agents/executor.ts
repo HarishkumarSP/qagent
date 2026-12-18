@@ -10,7 +10,7 @@ import { db } from "../db";
 import type { Emit } from "../events";
 import { uploadEvidence, type EvidenceKey } from "../evidence";
 import { maskString } from "../mask";
-import { getProjectPassword } from "../secrets";
+import { loginPassword } from "../secrets";
 import { onStop, throwIfStopped } from "../stop";
 import { readableFile, writeWorkspace } from "../workspace";
 import { analyseRun, type FailedTest } from "./analyst";
@@ -54,8 +54,7 @@ export async function runTests(project: Project, emit: Emit) {
   const scripts = Script.array().parse(data).filter((s) => !rejected.some((r) => r.id === s.scenario_id));
   const tests = scripts.filter((s) => s.file_path.endsWith(".spec.ts"));
   if (tests.length === 0) throw new Error("There are no generated tests to run yet");
-  const password = await getProjectPassword(project.id);
-  if (!password) throw new Error("No password stored for this project");
+  const password = await loginPassword(project); // null: public site
 
   const { data: run, error: runErr } = await db.from("runs").insert({ project_id: project.id, status: "running" }).select("id").single();
   if (runErr) throw new Error(`create run: ${runErr.message}`);
@@ -84,9 +83,9 @@ async function updateRun(id: string, patch: Record<string, unknown>) {
 }
 
 /** The generated tests get only what they need: never QAgent's own keys. */
-function childEnv(project: Project, password: string): NodeJS.ProcessEnv {
+function childEnv(project: Project, password: string | null): NodeJS.ProcessEnv {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VITE_)?SUPABASE_|^ANTHROPIC_|^JIRA_/.test(k)));
-  return { ...env, BASE_URL: project.base_url, LOGIN_URL: project.login_url, TEST_USER: project.login_user, TEST_PASSWORD: password, NO_COLOR: "1" };
+  return { ...env, BASE_URL: project.base_url, LOGIN_URL: project.login_url, TEST_USER: project.login_user, TEST_PASSWORD: password ?? "", NO_COLOR: "1" };
 }
 
 /** Playwright starts worker processes and browsers: on Windows a plain kill would leave them running. */
@@ -95,7 +94,7 @@ function killTree(child: ChildProcess) {
   else child.kill();
 }
 
-export async function runPlaywright(dir: string, project: Project, password: string, emit: Emit, files: string[] = []): Promise<PwReport> {
+export async function runPlaywright(dir: string, project: Project, password: string | null, emit: Emit, files: string[] = []): Promise<PwReport> {
   const reportFile = path.join(dir, "test-results", "report.json");
   rmSync(reportFile, { force: true });
   const cli = createRequire(path.join(dir, "package.json")).resolve("@playwright/test/cli");

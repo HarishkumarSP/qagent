@@ -27,10 +27,13 @@ export async function claimNextJob(): Promise<Job | null> {
   return claimed ? Job.parse(claimed) : null; // null: someone else claimed it first
 }
 
+/** Playwright errors carry terminal colour codes and a call log: keep the readable first part. */
+export const readableError = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "").split(/\s*Call log:/)[0].trim();
+
 export async function finishJob(id: string, status: "done" | "failed", error?: string) {
   const { error: e } = await db
     .from("jobs")
-    .update({ status, error: error ?? null, finished_at: new Date().toISOString() })
+    .update({ status, error: error ? readableError(error) : null, finished_at: new Date().toISOString() })
     .eq("id", id)
     .eq("status", "running"); // keep the outcome of a job the user stopped
   if (e) console.error(`[jobs] could not finish job ${id}: ${e.message}`);

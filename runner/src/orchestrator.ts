@@ -1,7 +1,7 @@
 // Routes a claimed job to its agent and records the outcome on the job row.
 import type { Job } from "@qagent/shared";
 import { createEmitter } from "./events";
-import { finishJob, queueJob } from "./jobs";
+import { finishJob, queueJob, readableError } from "./jobs";
 import { loadProject, setProjectStatus } from "./projects";
 import { isStopped, throwIfStopped, watchForStop } from "./stop";
 import { runPreflight } from "./agents/preflight";
@@ -64,7 +64,7 @@ export async function handleJob(job: Job) {
       await emit("orchestrator", "warn", `Job "${job.type}" was stopped by the user`);
       return;
     }
-    const msg = maskString(e instanceof Error ? e.message : String(e));
+    const msg = readableError(maskString(e instanceof Error ? e.message : String(e)));
     await emit("orchestrator", "error", `Job "${job.type}" failed: ${msg}`);
     await finishJob(job.id, "failed", msg);
   } finally {

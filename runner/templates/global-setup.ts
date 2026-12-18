@@ -1,8 +1,15 @@
 import { chromium, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
-/** Signs in once through the UI and saves the session for every UI and API test. */
+/** Signs in once through the UI and saves the session for every UI and API test. Without LOGIN_URL (a public site) nobody signs in. */
 export default async function globalSetup() {
-  for (const k of ['BASE_URL', 'LOGIN_URL', 'TEST_USER', 'TEST_PASSWORD']) {
+  if (!process.env.BASE_URL) throw new Error('Set BASE_URL before running the tests (see README.md)');
+  if (!process.env.LOGIN_URL) {
+    mkdirSync('.auth', { recursive: true });
+    writeFileSync('.auth/state.json', JSON.stringify({ cookies: [], origins: [] }));
+    return;
+  }
+  for (const k of ['TEST_USER', 'TEST_PASSWORD']) {
     if (!process.env[k]) throw new Error(`Set ${k} before running the tests (see README.md)`);
   }
   await signIn(process.env.TEST_USER!, process.env.TEST_PASSWORD!, '.auth/state.json');

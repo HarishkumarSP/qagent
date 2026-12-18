@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Compass, Loader2, PlugZap, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import type { AgentEvent, EventLevel, Job, Project } from "@qagent/shared";
+import { hasLogin } from "@qagent/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -107,7 +108,7 @@ function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Pro
       <div className="rounded-lg border border-border p-5">
         <h2 className="font-medium">Connection</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Checks that <span className="font-mono">{project.base_url}</span> is reachable and that the test login works.
+          Checks that <span className="font-mono">{project.base_url}</span> is reachable{hasLogin(project) ? " and that the test login works" : ""}.
         </p>
 
         {last?.status === "failed" && last.error && (
@@ -117,7 +118,7 @@ function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Pro
         )}
         {project.status === "ready" && !checking && (
           <p className="mt-4 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
-            URL reachable and login OK. Exploration can start.
+            {hasLogin(project) ? "URL reachable and login OK." : "URL reachable (no login needed)."} Exploration can start.
           </p>
         )}
         {jobsError && <div className="mt-4"><ErrorState error={jobsError} /></div>}
@@ -139,12 +140,23 @@ function Overview({ project, jobs, jobsError, checking, onOpen }: { project: Pro
       </div>
 
       <dl className="grid grid-cols-[10rem_1fr] gap-y-2 rounded-lg border border-border p-5 text-sm">
-        <dt className="text-muted-foreground">Login URL</dt>
-        <dd className="font-mono text-xs">{project.login_url}</dd>
-        <dt className="text-muted-foreground">Test user</dt>
-        <dd className="font-mono text-xs">{project.login_user}</dd>
-        <dt className="text-muted-foreground">Password</dt>
-        <dd className="text-xs text-muted-foreground">{project.secret_id ? "Stored in Vault" : "Missing"}</dd>
+        <dt className="text-muted-foreground">Site</dt>
+        <dd className="font-mono text-xs">{project.base_url}</dd>
+        {hasLogin(project) ? (
+          <>
+            <dt className="text-muted-foreground">Login URL</dt>
+            <dd className="font-mono text-xs">{project.login_url}</dd>
+            <dt className="text-muted-foreground">Test user</dt>
+            <dd className="font-mono text-xs">{project.login_user}</dd>
+            <dt className="text-muted-foreground">Password</dt>
+            <dd className="text-xs text-muted-foreground">{project.secret_id ? "Stored in Vault" : "Missing"}</dd>
+          </>
+        ) : (
+          <>
+            <dt className="text-muted-foreground">Login</dt>
+            <dd className="text-xs">None: public site, tested without signing in</dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Allowed paths</dt>
         <dd className="font-mono text-xs">{project.allowed_paths.join(", ") || "whole app"}</dd>
         <dt className="text-muted-foreground">Blocked words</dt>

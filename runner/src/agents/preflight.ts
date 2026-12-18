@@ -1,9 +1,9 @@
 // Preflight (US-01 AC2): is the URL reachable, and do the stored credentials log in?
 // Reports WHICH step failed. Sets projects.status = 'ready' | 'preflight_failed'.
 import { chromium } from "playwright";
-import type { Project } from "@qagent/shared";
+import { hasLogin, type Project } from "@qagent/shared";
 import type { Emit } from "../events";
-import { submitLogin } from "../login";
+import { OPEN_PAGE, submitLogin } from "../login";
 import { getProjectPassword } from "../secrets";
 import { setProjectStatus } from "../projects";
 import { maskString } from "../mask";
@@ -33,6 +33,11 @@ async function check(project: Project, emit: Emit): Promise<PreflightResult> {
     return { ok: false, step: "reachability", reason: `URL unreachable: ${cause}` };
   }
 
+  if (!hasLogin(project)) {
+    await emit(AGENT, "info", "No login for this project: it is tested as a public site");
+    return { ok: true };
+  }
+
   // 2. credentials from Vault
   const password = await getProjectPassword(project.id);
   if (!password) return { ok: false, step: "credentials", reason: "No password stored for this project" };
@@ -43,7 +48,7 @@ async function check(project: Project, emit: Emit): Promise<PreflightResult> {
   onStop(() => browser.close().catch(() => {}));
   try {
     const page = await browser.newPage();
-    await page.goto(project.login_url, { timeout: 15_000 });
+    await page.goto(project.login_url, OPEN_PAGE);
     const login = await submitLogin(page, project, password);
     if (!login.ok) return { ok: false, step: "login", reason: login.reason };
     await emit(AGENT, "success", `Login OK: landed on ${login.landedOn}`);

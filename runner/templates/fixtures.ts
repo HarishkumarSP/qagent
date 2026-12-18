@@ -47,6 +47,9 @@ export const test = base.extend<{ correlationId: string; api: Api }>({
   },
 
   page: async ({ page, baseURL, correlationId }, use, testInfo) => {
+    // Wait for the HTML, not for every tracker script: slow public sites otherwise time out.
+    const goto = page.goto.bind(page);
+    page.goto = (url, options) => goto(url, { waitUntil: 'domcontentloaded', ...options });
     // Same origin only: a custom header on other origins would trigger CORS errors.
     const origin = new URL(baseURL!).origin;
     await page.route((url) => url.origin === origin, (route) =>

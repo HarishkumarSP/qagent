@@ -28,9 +28,10 @@ export function isAllowed(url: string | null, actionText: string | null, project
     } catch {
       return { ok: false, reason: `invalid URL "${url}"` };
     }
-    const origins = new Set([new URL(project.base_url).origin, new URL(project.login_url).origin]);
+    const login = project.login_url.trim() ? new URL(project.login_url) : null; // no login URL = public site
+    const origins = new Set([new URL(project.base_url).origin, login?.origin]);
     if (!origins.has(target.origin)) return { ok: false, reason: `${target.origin} is outside the project's origin` };
-    const loginPath = new URL(project.login_url).pathname;
+    const loginPath = login?.pathname;
     if (target.pathname !== loginPath && !pathAllowed(target.pathname, project.allowed_paths))
       return { ok: false, reason: `path ${target.pathname} is not in allowed paths` };
   }
